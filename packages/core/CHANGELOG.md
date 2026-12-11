@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.3.1](https://github.com/tada5hi/trapi/compare/core-v2.3.0...core-v2.3.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump dependencies to latest versions ([#975](https://github.com/tada5hi/trapi/issues/975)) ([2d66446](https://github.com/tada5hi/trapi/commit/2d66446ee3f8f9130c99e9817b9bf49676732b93))
+* **deps:** bump the minorandpatch group across 1 directory with 12 updates ([#974](https://github.com/tada5hi/trapi/issues/974)) ([6af2bea](https://github.com/tada5hi/trapi/commit/6af2beabb5fd1543af876ba8c5a55d55a5088eb1))
+
 ## [2.3.0](https://github.com/tada5hi/trapi/compare/core-v2.2.0...core-v2.3.0) (2026-11-15)
 
 

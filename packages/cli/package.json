@@ -1,6 +1,6 @@
 {
     "name": "@trapi/cli",
-    "version": "2.3.0",
+    "version": "2.3.1",
     "description": "CLI for generating REST-API metadata and OpenAPI / Swagger specifications.",
     "type": "module",
     "main": "dist/index.mjs",
@@ -52,8 +52,8 @@
         "test:coverage": "vitest --config ./test/vitest.config.ts --run --coverage"
     },
     "dependencies": {
-        "@trapi/metadata": "^2.3.0",
-        "@trapi/swagger": "^2.3.0",
+        "@trapi/metadata": "^2.3.1",
+        "@trapi/swagger": "^2.3.1",
         "chokidar": "^6.0.1",
         "citty": "^0.2.2",
         "locter": "^4.4.0",

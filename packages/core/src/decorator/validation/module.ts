@@ -148,5 +148,7 @@ export async function validatePreset(input: unknown): Promise<Preset> {
         throw new TypeError('preset input must be an object');
     }
 
-    return sharedContainer.run(input as Record<string, unknown>) as Promise<Preset>;
+    // Every mount is a synchronous zod schema, so the container runs
+    // synchronously; the async signature is kept for API stability.
+    return sharedContainer.runSync(input as Record<string, unknown>) as Preset;
 }

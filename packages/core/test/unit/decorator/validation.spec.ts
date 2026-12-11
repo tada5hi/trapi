@@ -7,6 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import { isValidupError } from 'validup';
+import type { ValidupError } from 'validup';
 import {
     validatePreset,
 } from '../../../src/decorator/validation';
@@ -79,6 +80,21 @@ describe('validatePreset', () => {
         };
 
         await expect(validatePreset(preset)).rejects.toSatisfy((err) => isValidupError(err));
+    });
+
+    it('reports the path of the offending field', async () => {
+        const preset = {
+            name: 'bad-preset',
+            methods: [
+                { match: { name: 'Get' }, apply: noopApply },
+                { match: { name: 'Get', on: 'class' }, apply: noopApply },
+            ],
+        };
+
+        const error: unknown = await validatePreset(preset).catch((err) => err);
+
+        expect(isValidupError(error)).toBe(true);
+        expect((error as ValidupError).issues.map((issue) => issue.path)).toEqual([['methods', 1, 'match', 'on']]);
     });
 
     it('rejects when replaces is neither true nor a string', async () => {

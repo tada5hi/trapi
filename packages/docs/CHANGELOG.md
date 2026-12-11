@@ -1,5 +1,14 @@
 # Changelog
 
+## [3.4.1](https://github.com/tada5hi/trapi/compare/docs-v3.4.0...docs-v3.4.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** bump dependencies to latest versions ([#975](https://github.com/tada5hi/trapi/issues/975)) ([2d66446](https://github.com/tada5hi/trapi/commit/2d66446ee3f8f9130c99e9817b9bf49676732b93))
+* **deps:** bump the minorandpatch group across 1 directory with 12 updates ([#974](https://github.com/tada5hi/trapi/issues/974)) ([6af2bea](https://github.com/tada5hi/trapi/commit/6af2beabb5fd1543af876ba8c5a55d55a5088eb1))
+* **deps:** bump the minorandpatch group across 1 directory with 4 updates ([#965](https://github.com/tada5hi/trapi/issues/965)) ([3082e63](https://github.com/tada5hi/trapi/commit/3082e638c84f816c6cbeb5d3e07bcb674fd1aea2))
+
 ## [3.4.0](https://github.com/tada5hi/trapi/compare/docs-v3.3.0...docs-v3.4.0) (2026-11-15)
 
 

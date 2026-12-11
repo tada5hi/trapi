@@ -55,6 +55,17 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   * peerDependencies
     * @trapi/metadata bumped from 1.2.0 to 1.2.1
 
+## [0.2.13](https://github.com/tada5hi/trapi/compare/preset-decorators-express-v0.2.12...preset-decorators-express-v0.2.13) (2026-12-11)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @trapi/core bumped from 2.3.0 to 2.3.1
+  * peerDependencies
+    * @trapi/core bumped from 2.3.0 to 2.3.1
+
 ## [0.2.12](https://github.com/tada5hi/trapi/compare/preset-decorators-express-v0.2.11...preset-decorators-express-v0.2.12) (2026-11-15)
 
 

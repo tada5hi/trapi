@@ -1,6 +1,6 @@
 {
     "name": "@trapi/preset-decorators-express",
-    "version": "0.2.12",
+    "version": "0.2.13",
     "description": "Preset for @decorators/express library.",
     "type": "module",
     "main": "dist/index.mjs",
@@ -37,10 +37,10 @@
     },
     "homepage": "https://github.com/Tada5hi/trapi#readme",
     "devDependencies": {
-        "@trapi/core": "2.3.0"
+        "@trapi/core": "2.3.1"
     },
     "peerDependencies": {
-        "@trapi/core": "2.3.0"
+        "@trapi/core": "2.3.1"
     },
     "scripts": {
         "build": "npm run build:js && npm run build:types",

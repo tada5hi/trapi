@@ -1,5 +1,20 @@
 # Changelog
 
+## [2.3.2](https://github.com/tada5hi/trapi/compare/cli-v2.3.1...cli-v2.3.2) (2026-12-17)
+
+
+### Miscellaneous Chores
+
+* **cli:** Synchronize main versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @trapi/metadata bumped from ^2.3.1 to ^2.3.2
+    * @trapi/swagger bumped from ^2.3.1 to ^2.3.2
+
 ## [2.3.1](https://github.com/tada5hi/trapi/compare/cli-v2.3.0...cli-v2.3.1) (2026-12-11)
 
 

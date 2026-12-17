@@ -178,6 +178,20 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 
 
+## [2.3.2](https://github.com/tada5hi/trapi/compare/swagger-v2.3.1...swagger-v2.3.2) (2026-12-17)
+
+
+### Miscellaneous Chores
+
+* **swagger:** Synchronize main versions
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @trapi/core bumped from 2.3.1 to 2.3.2
+
 ## [2.3.1](https://github.com/tada5hi/trapi/compare/swagger-v2.3.0...swagger-v2.3.1) (2026-12-11)
 
 

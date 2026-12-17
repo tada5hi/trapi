@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.3.2](https://github.com/tada5hi/trapi/compare/core-v2.3.1...core-v2.3.2) (2026-12-17)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#988](https://github.com/tada5hi/trapi/issues/988)) ([88223b2](https://github.com/tada5hi/trapi/commit/88223b2e3069036ff51c5814e0f55fc02174da72))
+
 ## [2.3.1](https://github.com/tada5hi/trapi/compare/core-v2.3.0...core-v2.3.1) (2026-12-11)
 
 

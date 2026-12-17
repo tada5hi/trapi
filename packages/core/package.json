@@ -46,7 +46,7 @@
     "homepage": "https://github.com/Tada5hi/trapi#readme",
     "dependencies": {
         "@ebec/core": "^1.3.2",
-        "@validup/zod": "^3.0.0",
+        "@validup/zod": "^3.0.1",
         "locter": "^4.4.0",
         "smob": "^1.6.2",
         "validup": "^3.0.0",

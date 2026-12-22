@@ -5,53 +5,82 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { read } from 'locter';
-import { isObject } from 'smob';
-import { ConfigErrorCode } from '../../../core/error/config-codes';
-import { ConfigError } from '../../../core/error/config';
-import process from 'node:process';
+import fs from 'node:fs';
 import path from 'node:path';
-import { parseJsonConfigFileContent, sys } from 'typescript';
-import type { TsConfig, TsconfigLoadContext } from './types';
+import type { API, CompilerOptions, Diagnostic } from 'typescript/sync';
+import { ConfigError } from '../../../core/error/config';
+import { ConfigErrorCode } from '../../../core/error/config-codes';
+import { NO_INPUTS_DIAGNOSTIC_CODES, REMOVED_OPTION_DIAGNOSTIC_CODES } from './constants';
+import type { TsConfig } from './types';
 
-export async function loadTSConfig(
-    context: TsconfigLoadContext = {},
-) : Promise<TsConfig> {
-    const cwd = context.cwd || process.cwd();
-    // must be absolute: with a relative basePath, typescript silently skips the extends chain
-    const filePath = path.resolve(cwd, context.name || 'tsconfig.json');
+/**
+ * Resolve a tsconfig file path (relative to `cwd`) or an inline config
+ * to the compiler options a program can be created with.
+ */
+export function resolveCompilerOptions(
+    api: API,
+    input: string | TsConfig | undefined,
+    cwd: string,
+): CompilerOptions {
+    if (typeof input === 'undefined') {
+        return {};
+    }
 
-    // read() returns the raw parsed value for data formats —
-    // mutable, so compilerOptions can be reassigned below
-    const content = await read(filePath);
+    const filePath = typeof input === 'string' ? path.resolve(cwd, input) : undefined;
+    const label = filePath ? `The tsconfig file '${filePath}'` : 'The inline tsconfig';
 
-    if (!isObject(content)) {
+    if (filePath && !fs.existsSync(filePath)) {
         throw new ConfigError({
-            message: `The tsconfig file '${filePath}' is malformed.`,
-            code: ConfigErrorCode.TSCONFIG_MALFORMED,
+            message: `${label} does not exist.`,
+            code: ConfigErrorCode.TSCONFIG_NOT_FOUND,
         });
     }
 
-    // unlike convertCompilerOptionsFromJson, this follows extends and sets pathsBasePath.
-    // the copy keeps the returned raw config clean — parseJsonConfigFileContent
-    // writes compileOnSave and the inherited include/exclude onto what it is handed.
-    content.compilerOptions = parseJsonConfigFileContent(
-        { ...content },
-        sys,
-        path.dirname(filePath),
-        undefined,
-        filePath,
-    ).options;
+    let options: CompilerOptions;
+    let errors: readonly Diagnostic[];
 
-    return content;
+    try {
+        const parsed = typeof input === 'string' ?
+            api.parseConfigFile(path.resolve(cwd, input)) :
+            api.parseJsonConfigFileContent(
+                { compilerOptions: input.compilerOptions ?? {} },
+                { configDirectory: cwd },
+            );
+
+        options = parsed.options;
+        errors = [
+            ...parsed.errors.filter((error) => !NO_INPUTS_DIAGNOSTIC_CODES.includes(error.code)),
+            ...findRemovedOptions(api, options),
+        ];
+    } catch (e) {
+        throw new ConfigError({
+            message: `${label} could not be parsed: ${String(e)}`,
+            code: ConfigErrorCode.TSCONFIG_INVALID,
+            cause: e,
+        });
+    }
+
+    if (errors.length > 0) {
+        throw new ConfigError({
+            message: `${label} is invalid: ${errors.map((error) => error.text).join(' ')}`,
+            code: ConfigErrorCode.TSCONFIG_INVALID,
+        });
+    }
+
+    return options;
 }
 
-export async function softLoadTsconfig(
-    context: TsconfigLoadContext = {},
-) : Promise<TsConfig> {
+/**
+ * The config parser accepts removed options without an error; only a program
+ * reports them. A program without root files does so without loading any source.
+ */
+function findRemovedOptions(api: API, options: CompilerOptions): Diagnostic[] {
+    const program = api.createProgram([], options);
+
     try {
-        return await loadTSConfig(context);
-    } catch {
-        return {};
+        return program.getProgramDiagnostics()
+            .filter((error) => REMOVED_OPTION_DIAGNOSTIC_CODES.includes(error.code));
+    } finally {
+        program.dispose();
     }
 }

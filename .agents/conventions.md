@@ -39,8 +39,8 @@ NX caches build, lint, and test targets. Build dependencies (`^build`) ensure pa
 - **Module format**: ESM (`.mjs` output via tsdown)
 - **Decorators**: `experimentalDecorators: true` enabled
 - **Strict mode**: Currently disabled (`strict: false`); re-enablement is tracked as a future plan
-- Peer dependency on TypeScript >=5.0.0 (root devDependency in the ^6 line)
-- The metadata package uses the TypeScript compiler API directly (`ts.createProgram`, type checker, AST traversal)
+- Peer dependency on TypeScript >=7.1.2 (root devDependency in the ^7.1 line). ESLint alone runs on a dev-only TypeScript 6 copy, installed as `typescript6` and swapped in by the resolve hook in `eslint.config.js`
+- The metadata package uses the TypeScript 7.1 compiler API directly (`typescript/sync` for the program and the checker, `typescript/ast` for nodes), see [TypeScript API](topics/typescript-api.md)
 
 ## Imports
 

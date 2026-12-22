@@ -1,0 +1,9 @@
+{
+    "compilerOptions": {
+        "strict": true
+    },
+    "files": [],
+    "references": [
+        { "path": "../tsconfig-extends/child" }
+    ]
+}

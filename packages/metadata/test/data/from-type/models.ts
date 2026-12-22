@@ -7,8 +7,6 @@
 
 export type Role = 'admin' | 'guest';
 
-export type Status = 'active' | 'inactive' | 'deleted';
-
 // eslint-disable-next-line @typescript-eslint/naming-convention -- An interface is what resolves to a reference object.
 export interface User {
     /**
@@ -118,5 +116,3 @@ export class Counter {
 
     label = 'none';
 }
-
-export type Unwrap<T> = T extends string ? { text: string } : { value: number };

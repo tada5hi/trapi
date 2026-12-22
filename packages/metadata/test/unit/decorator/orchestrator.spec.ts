@@ -5,9 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
-import { ScriptTarget, createSourceFile, isClassDeclaration } from 'typescript';
-import type { ClassDeclaration, MethodDeclaration, SourceFile } from 'typescript';
+import {
+    afterAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { isClassDeclaration } from 'typescript/ast';
+import type { ClassDeclaration, MethodDeclaration, SourceFile } from 'typescript/ast';
 import type {
     ControllerDraft,
     ControllerHandler,
@@ -24,9 +29,14 @@ import {
     applyDecoratorHandlers,
     applyJsDocHandlers,
 } from '../../../src/adapters/decorator';
+import { createTestCompiler } from '../../helpers/compiler';
+
+const compiler = createTestCompiler();
+
+afterAll(() => compiler.dispose());
 
 function compile(source: string): SourceFile {
-    return createSourceFile('sample.ts', source, ScriptTarget.Latest, true);
+    return compiler.parse(source);
 }
 
 function findClass(sf: SourceFile, name: string): ClassDeclaration {
@@ -206,7 +216,7 @@ describe('applyDecoratorHandlers', () => {
         ];
 
         applyDecoratorHandlers(node, handlers, draft, options('UsersController'));
-        expect(seen).toEqual([{ name: 'Controller', location: { file: 'sample.ts', line: 4 } }]);
+        expect(seen).toEqual([{ name: 'Controller', location: { file: sf.fileName, line: 4 } }]);
     });
 
     it('does nothing when handlers array is empty', () => {

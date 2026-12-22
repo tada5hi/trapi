@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { EnumDeclaration, EnumMember, TypeChecker } from 'typescript';
+import type { EnumDeclaration, EnumMember } from 'typescript/ast';
+import type { Checker } from 'typescript/sync';
 import { JSDocTagName, hasJSDocTag } from '../../js-doc';
 import { TypeName } from '@trapi/core';
 import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
@@ -19,9 +20,9 @@ import { getNodeDescription } from '../utils';
 import { ResolverBase } from './base';
 
 export class ReferenceResolver extends ResolverBase {
-    protected typeChecker : TypeChecker;
+    protected typeChecker : Checker;
 
-    constructor(typeChecker: TypeChecker) {
+    constructor(typeChecker: Checker) {
         super();
 
         this.typeChecker = typeChecker;

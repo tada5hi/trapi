@@ -13,6 +13,8 @@ import {
     it,
     vi,
 } from 'vitest';
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { generateMetadata } from '../../../src';
@@ -48,6 +50,58 @@ describe('generateMetadata', () => {
 
         expect(metadata).toHaveProperty('controllers');
         expect(metadata.controllers.length).toBeGreaterThan(0);
+    });
+
+    it('should read a declaration file of a package only if it is selected', async () => {
+        const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'trapi-declaration-'));
+        const directory = path.join(cwd, 'node_modules/remote-api');
+
+        fs.mkdirSync(directory, { recursive: true });
+        fs.writeFileSync(path.join(directory, 'package.json'), '{"name":"remote-api","version":"1.0.0","types":"index.d.ts"}');
+        fs.writeFileSync(path.join(directory, 'index.d.ts'), `
+            /** @route /remote */
+            export declare class RemoteController {
+                /** @read */
+                all(): string;
+            }
+        `);
+        fs.writeFileSync(path.join(cwd, 'local.ts'), 'export { RemoteController } from \'remote-api\';');
+
+        const registry = createRegistry({
+            controllerJsDoc: [{
+                match: { tag: 'route' },
+                apply: (_ctx, draft) => {
+                    draft.paths = ['/remote'];
+                },
+            }],
+            methodJsDoc: [{
+                match: { tag: 'read' },
+                apply: (_ctx, draft) => {
+                    draft.verb = 'get';
+                },
+            }],
+        });
+        const cache = { enabled: true, directoryPath: path.join(cwd, 'cache') };
+        const namesOf = async (pattern: string, allow?: string[]) => {
+            const { controllers } = await generateMetadata({
+                entryPoint: [{ cwd, pattern }],
+                cache,
+                registry,
+                allow,
+            });
+
+            return controllers.map((controller) => controller.name);
+        };
+
+        try {
+            expect(await namesOf('node_modules/remote-api/index.d.ts')).toEqual(['RemoteController']);
+            expect(await namesOf('local.ts', ['**/node_modules/remote-api/**'])).toEqual(['RemoteController']);
+            // The second call must not get the cached result of the first.
+            expect(await namesOf('local.ts')).toEqual([]);
+            expect(await namesOf('local.ts', ['**/node_modules/remote-api/**'])).toEqual(['RemoteController']);
+        } finally {
+            fs.rmSync(cwd, { recursive: true, force: true });
+        }
     });
 
     it('should accept an inline Preset object', async () => {

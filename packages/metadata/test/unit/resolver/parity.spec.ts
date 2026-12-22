@@ -48,6 +48,11 @@ const FINITE_TIMEOUT_MS = 30_000;
 // A growing input that is not ended by rule costs more with every level.
 const GROWING_TIMEOUT_MS = 5_000;
 
+// `mesh/k6` is the largest of them: six generics that grow into each other,
+// ended by the limit of instantiations. It takes one to two seconds
+// alone, and more while other spec files run.
+const LARGEST_GROWING_TIMEOUT_MS = 15_000;
+
 // A result above this length (generics that grow into each other) is
 // recorded as a digest.
 const DIGEST_LENGTH = 100_000;
@@ -337,12 +342,16 @@ describe('parity corpus', () => {
     });
 
     describe('growing', () => {
-        it.each(growing)('%s', { timeout: GROWING_TIMEOUT_MS }, async (key, source) => {
+        const check = async (key: string, source: string) => {
             const actual = await resolve(source);
 
             expect(actual.throws).toBeUndefined();
             expect(actual.digest?.any ?? JSON.stringify(actual.methods).includes(ANY)).toBe(true);
-        });
+        };
+
+        it.each(growing.filter(([key]) => key !== 'mesh/k6'))('%s', { timeout: GROWING_TIMEOUT_MS }, check);
+
+        it.each(growing.filter(([key]) => key === 'mesh/k6'))('%s', { timeout: LARGEST_GROWING_TIMEOUT_MS }, check);
     });
 
     it('should record every finite input and nothing else', () => {

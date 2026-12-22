@@ -11,8 +11,8 @@ import {
     isLiteralTypeNode,
     isNumericLiteral,
     isStringLiteral,
-} from 'typescript';
-import type { HasType, Node, TypeNode } from 'typescript';
+} from 'typescript/ast';
+import type { Declaration, TypeNode } from 'typescript/ast';
 import { displayType, getSymbolValueDeclaration } from '../../checker';
 import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type { Type } from '@trapi/core';
@@ -53,9 +53,6 @@ export function resolveIndexedAccessType(
             isNumericLiteral(typeNode.indexType.literal)
         )
     ) {
-        const hasType = (node: Node | undefined): node is HasType => node !== undefined &&
-            'type' in node;
-
         const symbol = ctx.typeChecker.getPropertyOfType(
             ctx.typeChecker.getTypeFromTypeNode(typeNode.objectType),
             typeNode.indexType.literal.text,
@@ -73,9 +70,11 @@ export function resolveIndexedAccessType(
         // (`Pick<Box<string>, 'value'>['value']`).
         const declaration = getSymbolValueDeclaration(symbol);
 
-        if (hasType(declaration) && declaration.type) {
+        const declaredType = (declaration as (Declaration & { type?: TypeNode }) | undefined)?.type;
+
+        if (declaredType) {
             return ctx.resolveType(
-                declaration.type,
+                declaredType,
                 typeNode,
                 ctx.context,
                 ctx.referencer,

@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isUnionTypeNode } from 'typescript';
-import type { TypeNode } from 'typescript';
+import { isUnionTypeNode } from 'typescript/ast';
+import type { TypeNode } from 'typescript/ast';
 import { TypeName } from '@trapi/core';
 import type { Type, UnionType } from '@trapi/core';
 import type { SubResolverContext } from '../types';

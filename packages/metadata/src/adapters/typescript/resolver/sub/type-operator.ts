@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SyntaxKind, isTypeOperatorNode } from 'typescript';
-import type { TypeNode } from 'typescript';
+import { SyntaxKind, isTypeOperatorNode } from 'typescript/ast';
+import type { TypeNode } from 'typescript/ast';
 import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type { Type } from '@trapi/core';
 import { displayType } from '../../checker';

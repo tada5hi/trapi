@@ -5,32 +5,33 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { isClassExpression, isIdentifier, isModuleDeclaration  } from 'typescript/ast';
 import {
     ElementFlags,
     ObjectFlags,
     TypeFlags,
     TypeFormatFlags,
-    isClassExpression,
-    isIdentifier,
-    isModuleDeclaration,
-} from 'typescript';
+} from 'typescript/sync';
+import type {
+    Declaration,
+    HeritageClauseElement,
+    Node,
+    TypeNode,
+} from 'typescript/ast';
 import type {
     BigIntLiteralType,
-    Declaration,
+    Checker,
     InterfaceType,
     IntersectionType,
-    Node,
     NumberLiteralType,
     ObjectType,
     StringLiteralType,
     Symbol as TsSymbol,
     Type as TsType,
     TupleTypeReference,
-    TypeChecker,
-    TypeNode,
     TypeReference,
     UnionType,
-} from 'typescript';
+} from 'typescript/sync';
 import type { TupleElement } from './types';
 
 // The one place that reads the members of a checker type or symbol whose
@@ -45,7 +46,7 @@ import type { TupleElement } from './types';
  * A type node of a source file, as opposed to a type of the checker. Only a
  * node has a syntax kind.
  */
-export function isTypeNode(input: TypeNode | TsType): input is TypeNode {
+export function isTypeNode<T extends Node>(input: T | TsType): input is T {
     return 'kind' in input;
 }
 
@@ -53,8 +54,14 @@ export function isTypeNode(input: TypeNode | TsType): input is TypeNode {
 // Symbol
 // ---------------------------------------------------------------------------
 
+/**
+ * The declarations of a symbol. Resolving the same declaration again gives the
+ * same node, so they can be compared by identity.
+ */
 export function getSymbolDeclarations(symbol: TsSymbol | undefined): Declaration[] {
-    return symbol?.declarations ?? [];
+    return (symbol?.declarations ?? [])
+        .map((handle) => handle.resolve())
+        .filter((declaration) => !!declaration);
 }
 
 /**
@@ -62,7 +69,7 @@ export function getSymbolDeclarations(symbol: TsSymbol | undefined): Declaration
  * declaration, since a property of a mapped type has no value declaration.
  */
 export function getSymbolDeclaration(symbol: TsSymbol | undefined): Declaration | undefined {
-    return getSymbolDeclarations(symbol)[0];
+    return symbol?.declarations[0]?.resolve();
 }
 
 /**
@@ -93,7 +100,7 @@ export function isAnonymousClass(symbol: TsSymbol): boolean {
 }
 
 export function getSymbolValueDeclaration(symbol: TsSymbol | undefined): Declaration | undefined {
-    return symbol?.valueDeclaration;
+    return symbol?.valueDeclaration?.resolve();
 }
 
 // ---------------------------------------------------------------------------
@@ -105,11 +112,11 @@ export function hasTypeFlag(type: TsType, flag: TypeFlags): boolean {
 }
 
 export function isUnionType(type: TsType): type is UnionType {
-    return type.isUnion();
+    return type.isUnionType();
 }
 
 export function isIntersectionType(type: TsType): type is IntersectionType {
-    return type.isIntersection();
+    return type.isIntersectionType();
 }
 
 export function isClassOrInterfaceType(type: TsType): type is InterfaceType {
@@ -121,11 +128,11 @@ export function isTypeParameter(type: TsType): boolean {
 }
 
 export function isStringLiteralType(type: TsType): type is StringLiteralType {
-    return type.isStringLiteral();
+    return type.isStringLiteralType();
 }
 
 export function isNumberLiteralType(type: TsType): type is NumberLiteralType {
-    return type.isNumberLiteral();
+    return type.isNumberLiteralType();
 }
 
 export function isBigIntLiteralType(type: TsType): type is BigIntLiteralType {
@@ -152,11 +159,11 @@ export function isMappedType(type: TsType): boolean {
     return isObjectType(type) && (type.objectFlags & ObjectFlags.Mapped) !== 0;
 }
 
-export function isTupleType(typeChecker: TypeChecker, type: TsType): type is TupleTypeReference {
+export function isTupleType(typeChecker: Checker, type: TsType): type is TupleTypeReference {
     return typeChecker.isTupleType(type);
 }
 
-export function isArrayType(typeChecker: TypeChecker, type: TsType): type is TypeReference {
+export function isArrayType(typeChecker: Checker, type: TsType): type is TypeReference {
     return typeChecker.isArrayType(type);
 }
 
@@ -165,11 +172,11 @@ export function isArrayType(typeChecker: TypeChecker, type: TsType): type is Typ
 // ---------------------------------------------------------------------------
 
 export function getAliasSymbol(type: TsType): TsSymbol | undefined {
-    return type.aliasSymbol;
+    return type.getAliasSymbol();
 }
 
 export function getAliasTypeArguments(type: TsType): readonly TsType[] {
-    return type.aliasTypeArguments ?? [];
+    return type.getAliasTypeArguments();
 }
 
 /**
@@ -177,7 +184,7 @@ export function getAliasTypeArguments(type: TsType): readonly TsType[] {
  * instead of the flattened `'admin' | 'guest' | undefined`.
  */
 export function getUnionOrigin(type: UnionType): UnionType | undefined {
-    const { origin } = type as UnionType & { origin?: TsType };
+    const origin = type.getOrigin();
 
     return origin && isUnionType(origin) ? origin : undefined;
 }
@@ -186,20 +193,27 @@ export function getUnionOrigin(type: UnionType): UnionType | undefined {
  * The type arguments of a class or interface reference, without the outer
  * type parameters and without the trailing `this` type.
  */
-export function getReferenceTypeArguments(typeChecker: TypeChecker, type: TypeReference): readonly TsType[] {
-    const outer = type.target.outerTypeParameters?.length ?? 0;
-    const local = type.target.localTypeParameters?.length ?? 0;
+export function getReferenceTypeArguments(typeChecker: Checker, type: TypeReference): readonly TsType[] {
+    // The target of a tuple does not report type parameters; its type
+    // arguments are its elements.
+    if (type.isTupleType()) {
+        return typeChecker.getTypeArguments(type).slice(0, type.getTarget().elementFlags.length);
+    }
+
+    const target = type.getTarget();
+    const outer = target.getOuterTypeParameters().length;
+    const local = target.getLocalTypeParameters().length;
 
     return typeChecker.getTypeArguments(type).slice(outer, outer + local);
 }
 
-export function getTupleElements(typeChecker: TypeChecker, type: TupleTypeReference): TupleElement[] {
-    const { elementFlags, labeledElementDeclarations } = type.target;
+export function getTupleElements(typeChecker: Checker, type: TupleTypeReference): TupleElement[] {
+    const { elementFlags, labeledElementDeclarations } = type.getTarget();
 
     return typeChecker.getTypeArguments(type)
         .slice(0, elementFlags.length)
         .map((elementType, index) => {
-            const declaration = labeledElementDeclarations?.[index];
+            const declaration = labeledElementDeclarations?.[index]?.resolve();
             const name = declaration && isIdentifier(declaration.name) ? declaration.name.text : undefined;
 
             return {
@@ -211,28 +225,47 @@ export function getTupleElements(typeChecker: TypeChecker, type: TupleTypeRefere
 }
 
 export function getBigIntLiteralText(type: BigIntLiteralType): string {
-    return `${type.value.negative ? '-' : ''}${type.value.base10Value}n`;
+    return `${type.value}n`;
 }
 
-export function getReferencerType(typeChecker: TypeChecker, referencer: TypeNode | TsType): TsType {
-    return isTypeNode(referencer) ? typeChecker.getTypeFromTypeNode(referencer) : referencer;
+export function getReferencerType(
+    typeChecker: Checker,
+    referencer: TypeNode | HeritageClauseElement | TsType,
+): TsType {
+    return isTypeNode(referencer) ? typeChecker.getTypeFromTypeNode(referencer as TypeNode) : referencer;
 }
 
 // ---------------------------------------------------------------------------
 // Display
 // ---------------------------------------------------------------------------
 
+// A type belongs to one checker and its text does not change. The text is asked
+// for with every reference to a generic type, and each time is a request.
+const typeTexts = new WeakMap<TsType, string>();
+
 /**
  * The text of a type, for reference names and error messages. A type in a
  * namespace is written with it (`V1.Item`), so that two of the same name are
  * told apart. The file a type is from is left out.
  */
-export function displayType(typeChecker: TypeChecker, type: TsType, enclosing?: Node): string {
-    return typeChecker.typeToString(
+export function displayType(typeChecker: Checker, type: TsType, enclosing?: Node): string {
+    const known = enclosing ? undefined : typeTexts.get(type);
+
+    if (typeof known !== 'undefined') {
+        return known;
+    }
+
+    const text = typeChecker.typeToString(
         type,
         enclosing,
         TypeFormatFlags.NoTruncation |
         TypeFormatFlags.UseAliasDefinedOutsideCurrentScope |
         TypeFormatFlags.UseFullyQualifiedType,
     ).replace(/\bimport\("(?:[^"\\]|\\.)*"\)\./g, '');
+
+    if (!enclosing) {
+        typeTexts.set(type, text);
+    }
+
+    return text;
 }

@@ -6,6 +6,7 @@
  */
 
 import {
+    afterAll,
     afterEach,
     beforeEach,
     describe,
@@ -20,6 +21,11 @@ import { generateMetadata } from '../../../src';
 import type { MetadataGeneratorOptions } from '../../../src';
 import { CACHE_FILE_PREFIX } from '../../../src/adapters/cache/constants';
 import { MetadataGenerator } from '../../../src/app/generator/metadata/module';
+import { createTestCompiler } from '../../helpers/compiler';
+
+const compiler = createTestCompiler();
+
+afterAll(() => compiler.dispose());
 
 const decoratorEntry = [{
     cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'),
@@ -147,6 +153,8 @@ describe('cache invalidation — end-to-end through MetadataGenerator', () => {
         };
 
         const genA = new MetadataGenerator({
+            api: compiler.api,
+            compilerOptions: {},
             sourceFiles: [],
             options: baseOptions,
         });
@@ -160,6 +168,8 @@ describe('cache invalidation — end-to-end through MetadataGenerator', () => {
         expect(await listCacheFiles(dir)).toHaveLength(1);
 
         const genB = new MetadataGenerator({
+            api: compiler.api,
+            compilerOptions: {},
             sourceFiles: [],
             options: baseOptions,
         });
@@ -175,6 +185,8 @@ describe('cache invalidation — end-to-end through MetadataGenerator', () => {
         // Sanity: a third run that matches the first registry exactly should
         // hit the cache and not produce a third file.
         const genC = new MetadataGenerator({
+            api: compiler.api,
+            compilerOptions: {},
             sourceFiles: [],
             options: baseOptions,
         });

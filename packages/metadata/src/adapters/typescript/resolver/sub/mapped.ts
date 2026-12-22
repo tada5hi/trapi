@@ -6,20 +6,20 @@
  */
 
 import {
-    SymbolFlags,
     SyntaxKind,
     isMappedTypeNode,
-    isParameter,
+    isParameterDeclaration,
     isPropertyDeclaration,
-    isPropertySignature,
-} from 'typescript';
+    isPropertySignatureDeclaration,
+} from 'typescript/ast';
+import { SymbolFlags } from 'typescript/sync';
 import type {
     ParameterDeclaration,
     PropertyDeclaration,
-    PropertySignature,
-    Symbol as TsSymbol,
+    PropertySignatureDeclaration,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
+import type { Symbol as TsSymbol } from 'typescript/sync';
 import { getReferencerType, getSymbolDeclaration } from '../../checker';
 import { JSDocTagName } from '../../js-doc';
 import { TypeName } from '@trapi/core';
@@ -42,7 +42,7 @@ export function resolveMappedType(
 
     const isIgnored = (prop: TsSymbol) => {
         const declaration = getDeclaration(prop);
-        const tagNames = prop.getJsDocTags();
+        const tagNames = prop.getJsDocTags(typeChecker);
         const tagNameIndex = tagNames.findIndex((tag) => tag.name === JSDocTagName.IGNORE);
 
         if (tagNameIndex >= 0) {
@@ -52,8 +52,8 @@ export function resolveMappedType(
         return (
             !!declaration &&
             !isPropertyDeclaration(declaration) &&
-            !isPropertySignature(declaration) &&
-            !isParameter(declaration)
+            !isPropertySignatureDeclaration(declaration) &&
+            !isParameterDeclaration(declaration)
         );
     };
 
@@ -62,7 +62,7 @@ export function resolveMappedType(
         .filter((property) => !isIgnored(property))
         .map((property) => {
             const declaration = getDeclaration(property) as
-                PropertySignature |
+                PropertySignatureDeclaration |
                 PropertyDeclaration |
                 ParameterDeclaration |
                 undefined;
@@ -72,12 +72,12 @@ export function resolveMappedType(
                 { kind: SyntaxKind.QuestionToken } :
                 mappedTypeNode.questionToken;
 
-            if (declaration && isPropertySignature(declaration)) {
-                return { ...ctx.propertyFromSignature(declaration, overrideToken), name: property.getName() };
+            if (declaration && isPropertySignatureDeclaration(declaration)) {
+                return { ...ctx.propertyFromSignature(declaration, overrideToken), name: property.name };
             }
 
-            if (declaration && (isPropertyDeclaration(declaration) || isParameter(declaration))) {
-                return { ...ctx.propertyFromDeclaration(declaration, overrideToken), name: property.getName() };
+            if (declaration && (isPropertyDeclaration(declaration) || isParameterDeclaration(declaration))) {
+                return { ...ctx.propertyFromDeclaration(declaration, overrideToken), name: property.name };
             }
 
             let required = (property.flags & SymbolFlags.Optional) === 0;
@@ -95,7 +95,7 @@ export function resolveMappedType(
             }
 
             return {
-                name: property.getName(),
+                name: property.name,
                 required,
                 deprecated: false,
                 type: ctx.resolveCheckerType(typeChecker.getTypeOfSymbolAtLocation(property, typeNode), typeNode),

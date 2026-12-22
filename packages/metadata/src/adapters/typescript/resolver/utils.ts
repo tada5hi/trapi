@@ -4,42 +4,13 @@
  * For the full copyright and license information,
  * view the LICENSE file that was distributed with this source code.
  */
-import type {
-    Node,
-    TypeChecker,
-} from 'typescript';
-import { SyntaxKind, displayPartsToString } from 'typescript';
+import type { Node } from 'typescript/ast';
+import type { Checker } from 'typescript/sync';
+import { getDeclarationDescription } from '../js-doc';
 
 export function getNodeDescription(
     node: Node,
-    typeChecker: TypeChecker,
+    typeChecker: Checker,
 ) {
-    const { name } = node as Node & { name?: Node };
-
-    if (!name) {
-        return undefined;
-    }
-
-    const symbol = typeChecker.getSymbolAtLocation(name);
-
-    if (!symbol) {
-        return undefined;
-    }
-
-    /**
-     * TODO: Workaround for what seems like a bug in the compiler
-     * Warrants more investigation and possibly a PR against typescript
-     */
-    if (node.kind === SyntaxKind.Parameter) {
-        // TypeScript won't parse jsdoc if the flag is 4, i.e. 'Property'
-        symbol.flags = 0;
-    }
-
-    const comments = symbol.getDocumentationComment(typeChecker);
-
-    if (comments.length) {
-        return displayPartsToString(comments);
-    }
-
-    return undefined;
+    return getDeclarationDescription(node, typeChecker);
 }

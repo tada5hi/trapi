@@ -7,23 +7,27 @@
 
 import type {
     ClassDeclaration,
+    EntityName,
     Expression,
     MethodDeclaration,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
 import {
-    SymbolFlags,
     SyntaxKind,
     isClassDeclaration,
+    isExpressionWithTypeArguments,
     isMethodDeclaration,
-} from 'typescript';
+} from 'typescript/ast';
+import { SymbolFlags } from 'typescript/sync';
 import { newControllerDraft } from '@trapi/core';
 import {
     type ApplyHandlersOptions,
     applyDecoratorHandlers,
     applyJsDocHandlers,
 } from '../../../adapters/decorator';
+import { getSymbolDeclaration } from '../../../adapters/typescript/checker';
 import { TypeNodeResolver } from '../../../adapters/typescript/resolver';
+import { findCompilerError } from '../../../core/error/compiler';
 import { isResolverError } from '../../../core/error/resolver';
 import { GeneratorErrorCode } from '../../../core/error/generator-codes';
 import { GeneratorError, isGeneratorError } from '../../../core/error/generator';
@@ -179,6 +183,11 @@ export class ControllerGenerator implements IControllerGenerator {
                 set.add(methodName);
                 output.push(method);
             } catch (error: unknown) {
+                // A method the compiler gave no answer for is not one to skip.
+                if (findCompilerError(error)) {
+                    throw error;
+                }
+
                 // Skip inherited methods that fail due to unresolvable generic
                 // type parameters (e.g., return type T or parameter type T from
                 // generic base classes). Rethrow everything else.
@@ -210,7 +219,9 @@ export class ControllerGenerator implements IControllerGenerator {
             }
 
             for (const type of clause.types) {
-                const baseDeclaration = this.resolveBaseClassDeclaration(type.expression);
+                const baseDeclaration = this.resolveBaseClassDeclaration(
+                    isExpressionWithTypeArguments(type) ? type.expression : type.typeName,
+                );
 
                 if (!baseDeclaration) {
                     continue;
@@ -231,7 +242,7 @@ export class ControllerGenerator implements IControllerGenerator {
         return methods;
     }
 
-    private resolveBaseClassDeclaration(expression: Expression): ClassDeclaration | undefined {
+    private resolveBaseClassDeclaration(expression: Expression | EntityName): ClassDeclaration | undefined {
         let symbol = this.current.typeChecker.getSymbolAtLocation(expression);
 
         if (!symbol) {
@@ -243,13 +254,7 @@ export class ControllerGenerator implements IControllerGenerator {
             symbol = this.current.typeChecker.getAliasedSymbol(symbol);
         }
 
-        const declarations = symbol.getDeclarations();
-
-        if (!declarations || declarations.length === 0) {
-            return undefined;
-        }
-
-        const declaration = declarations[0];
+        const declaration = getSymbolDeclaration(symbol);
 
         if (declaration && isClassDeclaration(declaration)) {
             return declaration;

@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Node, TypeNode } from 'typescript';
+import type { Node, TypeNode } from 'typescript/ast';
 import { MetadataError } from './base';
 import { ResolverError } from './resolver';
 import { ValidatorError } from './validator';

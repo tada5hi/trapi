@@ -6,21 +6,17 @@
  */
 
 import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
 import { minimatch } from 'minimatch';
-import type {
-    Node,
-    Program,
-    SourceFile,
-    TypeChecker,
-} from 'typescript';
+import type { Node } from 'typescript/ast';
+import type { Checker, Program } from 'typescript/sync';
 import {
-    NodeFlags,
-    createProgram,
-    forEachChild,
+    SyntaxKind,
     isClassDeclaration,
     isModuleBlock,
     isModuleDeclaration,
-} from 'typescript';
+} from 'typescript/ast';
 import {
     CACHE_SCHEMA_VERSION,
     CacheClient,
@@ -49,6 +45,7 @@ import { ConfigError } from '../../../core/error/config';
 import { ConfigErrorCode } from '../../../core/error/config-codes';
 import { GeneratorErrorCode } from '../../../core/error/generator-codes';
 import { GeneratorError } from '../../../core/error/generator';
+import { createRememberingChecker } from '../../../adapters/typescript/checker';
 import { ResolverCache } from '../../../adapters/typescript/resolver/cache';
 import { ControllerGenerator } from '../controller';
 import type {
@@ -57,10 +54,19 @@ import type {
     MetadataGeneratorContext,
 } from '../../../core/metadata/types';
 
+/**
+ * The declaration files of the standard library and of installed packages.
+ */
+const DEPENDENCY_DECLARATION_PATTERN = /[\\/]node_modules[\\/].*\.d\.[cm]?ts$/;
+
+function toComparablePath(fileName: string): string {
+    return fileName.replace(/\\/g, '/');
+}
+
 export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator {
     public readonly nodes : Node[];
 
-    public readonly typeChecker: TypeChecker;
+    public readonly typeChecker: Checker;
 
     public registry: Registry;
 
@@ -69,6 +75,20 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
     public readonly config: MetadataGeneratorOptions;
 
     private readonly program: Program;
+
+    /**
+     * The files the entry points select. The program knows a linked file by
+     * its real path.
+     */
+    private readonly entryFiles: ReadonlySet<string>;
+
+    private isDisposed = false;
+
+    /**
+     * Whether the program has a file that is not ignored, including the
+     * declaration files of the standard library.
+     */
+    private hasSourceFiles = false;
 
     private cache : CacheClient;
 
@@ -85,16 +105,35 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
     constructor(context: MetadataGeneratorContext) {
         this.nodes = [];
         this.config = context.options;
+        this.entryFiles = new Set(context.sourceFiles
+            .flatMap((fileName) => (DEPENDENCY_DECLARATION_PATTERN.test(path.resolve(fileName)) ?
+                [path.resolve(fileName), fs.realpathSync(fileName)] :
+                []))
+            .map((fileName) => toComparablePath(fileName)));
 
         this.cache = new CacheClient(context.options.cache);
         this.registry = createRegistry();
         this.resolverCache = new ResolverCache();
 
-        this.program = createProgram(
-            context.sourceFiles,
-            context.compilerOptions || {},
-        );
-        this.typeChecker = this.program.getTypeChecker();
+        this.program = context.api.createProgram(context.sourceFiles, context.compilerOptions);
+        this.typeChecker = createRememberingChecker(this.program.getProject().checker, context.api);
+    }
+
+    // -------------------------------------------------------------------------
+
+    dispose(): void {
+        if (this.isDisposed) {
+            return;
+        }
+
+        this.isDisposed = true;
+
+        try {
+            this.program.dispose();
+        } catch {
+            // The compiler process is gone, and the program with it. The
+            // error that ended it has been thrown before.
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -170,7 +209,7 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
     }
 
     private assertPresetProducedControllers(): void {
-        if ((this.config.preset || this.config.registry || this.controllers.length > 0) || (this.nodes.length === 0)) {
+        if ((this.config.preset || this.config.registry || this.controllers.length > 0) || !this.hasSourceFiles) {
             return;
         }
 
@@ -254,32 +293,52 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
     protected buildNodesFromSourceFiles() : string {
         const hash = crypto.createHash('sha256');
 
-        this.program.getSourceFiles().forEach((sf: SourceFile) => {
+        this.program.getSourceFileNames().forEach((fileName) => {
             if (
-                this.isIgnoredPath(sf.fileName) &&
-                !this.isAllowedPath(sf.fileName)
+                this.isIgnoredPath(fileName) &&
+                !this.isAllowedPath(fileName)
             ) {
                 return;
             }
 
+            this.hasSourceFiles = true;
+
             // Hash the file path alongside its contents so that renames or
             // reordered identical files invalidate the cache. The null byte is
             // a safe separator since it cannot appear in a path or source.
-            hash.update(sf.fileName);
-            hash.update('\0');
-            hash.update(sf.text);
+            hash.update(fileName);
             hash.update('\0');
 
-            forEachChild(sf, (node: any) => {
+            // The declaration files of the standard library and of packages
+            // have no controllers, unless they are selected. Their nodes are
+            // not fetched from the compiler process, which takes longer than
+            // all other files.
+            if (
+                DEPENDENCY_DECLARATION_PATTERN.test(fileName) &&
+                !this.entryFiles.has(toComparablePath(fileName)) &&
+                !this.isAllowedPath(fileName)
+            ) {
+                hash.update(fs.readFileSync(fileName));
+                // The same file has controllers if it is selected.
+                hash.update('\0skipped\0');
+
+                return;
+            }
+
+            const sourceFile = this.program.getSourceFile(fileName);
+
+            if (!sourceFile) {
+                return;
+            }
+
+            hash.update(sourceFile.text);
+            hash.update('\0');
+
+            sourceFile.forEachChild((node) => {
                 if (isModuleDeclaration(node)) {
-                    /**
-                     * For some reason unknown to me, TS resolves both `declare module` and `namespace` to
-                     * the same kind (`ModuleDeclaration`). In order to figure out whether it's one or the other,
-                     * we check the node flags. They tell us whether it is a namespace or not.
-                     */
-
-                    // tslint:disable-next-line:no-bitwise
-                    if ((node.flags & NodeFlags.Namespace) === 0 && node.body && isModuleBlock(node.body)) {
+                    // `declare module 'x' {}` and `declare global {}`, as
+                    // opposed to a namespace.
+                    if (node.keyword !== SyntaxKind.NamespaceKeyword && node.body && isModuleBlock(node.body)) {
                         node.body.statements.forEach((statement) => {
                             this.nodes.push(statement);
                         });

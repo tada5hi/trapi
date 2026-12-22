@@ -8,8 +8,6 @@ import type { RawDecorator } from './types';
 
 import {
     SyntaxKind,
-    canHaveDecorators,
-    getDecorators,
     isArrayLiteralExpression,
     isCallExpression,
     isIdentifier,
@@ -20,9 +18,11 @@ import {
     isPropertyAccessExpression,
     isStringLiteral,
     isTemplateExpression,
-} from 'typescript';
-import type { Expression, Node, TypeChecker } from 'typescript';
+} from 'typescript/ast';
+import type { Expression, Node } from 'typescript/ast';
+import type { Checker } from 'typescript/sync';
 import { getInitializerValue } from '../../typescript/initializer';
+import { getDecorators } from '../../typescript/node-utils';
 import type { DecoratorArgument } from '@trapi/core';
 
 /**
@@ -30,16 +30,8 @@ import type { DecoratorArgument } from '@trapi/core';
  * going through the registry. Used by read-side consumers (type resolver,
  * extension extraction) that only need decorator names + argument values.
  */
-export function readNodeDecorators(node: Node, typeChecker?: TypeChecker): RawDecorator[] {
-    if (!canHaveDecorators(node)) {
-        return [];
-    }
-
+export function readNodeDecorators(node: Node, typeChecker?: Checker): RawDecorator[] {
     const decorators = getDecorators(node);
-
-    if (!decorators || decorators.length === 0) {
-        return [];
-    }
 
     const output: RawDecorator[] = [];
 
@@ -71,7 +63,7 @@ export function readNodeDecorators(node: Node, typeChecker?: TypeChecker): RawDe
 export function findDecoratorByName(
     node: Node,
     name: string,
-    typeChecker?: TypeChecker,
+    typeChecker?: Checker,
 ): RawDecorator | undefined {
     return readNodeDecorators(node, typeChecker).find((d) => d.name === name);
 }
@@ -79,12 +71,12 @@ export function findDecoratorByName(
 export function findDecoratorsByName(
     node: Node,
     name: string,
-    typeChecker?: TypeChecker,
+    typeChecker?: Checker,
 ): RawDecorator[] {
     return readNodeDecorators(node, typeChecker).filter((d) => d.name === name);
 }
 
-export function hasDecoratorNamed(node: Node, name: string, typeChecker?: TypeChecker): boolean {
+export function hasDecoratorNamed(node: Node, name: string, typeChecker?: Checker): boolean {
     return readNodeDecorators(node, typeChecker).some((d) => d.name === name);
 }
 
@@ -102,7 +94,7 @@ function readDecoratorName(expression: Node): string | undefined {
 
 export function buildDecoratorArgument(
     expr: Expression,
-    typeChecker?: TypeChecker,
+    typeChecker?: Checker,
 ): DecoratorArgument {
     if (
         isStringLiteral(expr) ||

@@ -593,13 +593,14 @@ describe('type-first resolution', () => {
         });
 
         it('should resolve keyof T to the property names', () => {
+            // In the order of the checker, which computes the union.
             expect(typeOf('keyOf')).toEqual({
                 typeName: 'union',
                 members: [
+                    { typeName: 'enum', members: ['age'] },
                     { typeName: 'enum', members: ['name'] },
                     { typeName: 'enum', members: ['role'] },
                     { typeName: 'enum', members: ['tags'] },
-                    { typeName: 'enum', members: ['age'] },
                 ],
             });
         });

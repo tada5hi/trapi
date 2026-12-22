@@ -6,6 +6,7 @@
  */
 
 import {
+    afterAll,
     beforeAll,
     describe,
     expect,
@@ -14,15 +15,9 @@ import {
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-    createCompilerHost,
-    createProgram,
-    getDecorators,
-    isClassDeclaration,
-    isIdentifier,
-    isMethodDeclaration,
-} from 'typescript';
-import type { CompilerHost, MethodDeclaration, SourceFile } from 'typescript';
+import { isClassDeclaration, isIdentifier, isMethodDeclaration } from 'typescript/ast';
+import type { MethodDeclaration } from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { loadRegistryByName } from '@trapi/core';
 import type {
     DependencyResolver,
@@ -31,6 +26,8 @@ import type {
     Type,
 } from '@trapi/core';
 import { TypeNodeResolver } from '../../../src/adapters/typescript/resolver';
+import { createRememberingChecker } from '../../../src/adapters/typescript/checker';
+import { getDecorators } from '../../../src/adapters/typescript/node-utils';
 import { ResolverCache } from '../../../src/adapters/typescript/resolver/cache';
 import type { IReferenceTypeRegistry, IResolverContext } from '../../../src/core/metadata/types';
 import { GROWING_INPUTS, toGraph } from './parity-corpus';
@@ -44,19 +41,6 @@ import type { Graph } from './parity-corpus';
 const corpusDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/parity');
 
 const TIMEOUT_MS = 30_000;
-
-const UNION_ORDER = 'The members of a union the checker builds for an instantiation (`T | string[]` for `string`) ' +
-    'come in the order the checker first saw them in, and so does the reference name made of their text ' +
-    '(`string | string[]` or `string[] | string`). The members are the same.';
-
-/**
- * The inputs that do depend on the order, by `<set>/<method>`, with the reason.
- */
-const EXCEPTIONS: Record<string, string> = {
-    'instantiations/gUn': UNION_ORDER,
-    'review-growth/gUn': UNION_ORDER,
-    'review-growth/ua': UNION_ORDER,
-};
 
 const fixtures = fs.readdirSync(corpusDir)
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.d.ts'))
@@ -78,34 +62,17 @@ const INPUTS = fixtures.flatMap((set) => {
 });
 
 describe('order independence', () => {
-    let host: CompilerHost;
+    let api: API;
     let registry: Registry;
 
     beforeAll(async () => {
-        host = createCompilerHost({});
+        // Every result comes from a program of its own, in one compiler
+        // process.
+        api = new API({ cwd: corpusDir });
         registry = await loadRegistryByName('@trapi/preset-decorators-express');
-
-        // Every result comes from a program of its own. Only the files of
-        // the compiler and of the stubs are shared.
-        const libraries = new Map<string, SourceFile | undefined>();
-        const getSourceFile = host.getSourceFile.bind(host);
-        const { fileExists, readFile } = host;
-        const inCorpus = (fileName: string) => path.dirname(fileName) === corpusDir;
-
-        host.fileExists = (fileName) => fileExists(fileName);
-        host.readFile = (fileName) => readFile(fileName);
-        host.getSourceFile = (fileName, ...options) => {
-            if (inCorpus(fileName)) {
-                return getSourceFile(fileName, ...options);
-            }
-
-            if (!libraries.has(fileName)) {
-                libraries.set(fileName, getSourceFile(fileName, ...options));
-            }
-
-            return libraries.get(fileName);
-        };
     });
+
+    afterAll(() => api.close());
 
     /**
      * Resolve the return types of methods in the given order, with one cache,
@@ -113,16 +80,12 @@ describe('order independence', () => {
      */
     function resolveLast(set: string, order: (methods: string[]) => string[]): Graph | { throws: string } {
         const fileName = path.join(corpusDir, `${set}.ts`);
-        const program = createProgram({
-            rootNames: [fileName], 
-            options: {}, 
-            host, 
-        });
+        const program = api.createProgram([fileName], {});
         const referenceTypes: Record<string, ReferenceType> = {};
         const dependencyResolvers: DependencyResolver[] = [];
 
         const context: IResolverContext & IReferenceTypeRegistry = {
-            typeChecker: program.getTypeChecker(),
+            typeChecker: createRememberingChecker(program.getProject().checker, api),
             nodes: [],
             registry,
             resolverCache: new ResolverCache(),
@@ -139,7 +102,7 @@ describe('order independence', () => {
         const methods = new Map<string, MethodDeclaration>();
 
         for (const statement of program.getSourceFile(fileName)!.statements) {
-            if (isClassDeclaration(statement) && getDecorators(statement)) {
+            if (isClassDeclaration(statement) && getDecorators(statement).length > 0) {
                 for (const member of statement.members) {
                     if (isMethodDeclaration(member) && isIdentifier(member.name)) {
                         methods.set(member.name.text, member);
@@ -173,6 +136,8 @@ describe('order independence', () => {
             }
         }
 
+        program.dispose();
+
         if (!result) {
             return { throws: (error as Error).message.split('\n')[0]! };
         }
@@ -186,19 +151,11 @@ describe('order independence', () => {
 
     const cases = INPUTS.map(([set, method]): [string, string, string] => [`${set}/${method}`, set, method]);
 
-    it.each(cases.filter(([key]) => !(key in EXCEPTIONS)))('%s', { timeout: TIMEOUT_MS }, (_key, set, method) => {
+    it.each(cases)('%s', { timeout: TIMEOUT_MS }, (_key, set, method) => {
         const alone = resolveLast(set, () => [method]);
         const others = (methods: string[]) => methods.filter((name) => name !== method);
 
         expect(resolveLast(set, (methods) => [...others(methods), method])).toEqual(alone);
         expect(resolveLast(set, (methods) => [...others(methods).reverse(), method])).toEqual(alone);
-    });
-
-    it.each(Object.keys(EXCEPTIONS))('%s still depends on the order', { timeout: TIMEOUT_MS }, (key) => {
-        const [set, method] = key.split('/') as [string, string];
-
-        expect(cases.map(([name]) => name)).toContain(key);
-        expect(resolveLast(set, (methods) => [...methods.filter((name) => name !== method), method]))
-            .not.toEqual(resolveLast(set, () => [method]));
     });
 });

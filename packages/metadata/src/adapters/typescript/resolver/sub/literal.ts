@@ -11,11 +11,13 @@ import {
     isLiteralExpression,
     isLiteralTypeNode,
     isParenthesizedTypeNode,
-} from 'typescript';
+} from 'typescript/ast';
 import type {
     LiteralTypeNode,
+    NumericLiteral,
+    StringLiteral,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
 import {
     displayType,
     getReferencerType,
@@ -59,9 +61,9 @@ export function resolveLiteralType(
     if (typeNode.kind === SyntaxKind.TemplateLiteralType) {
         const type = getReferencerType(ctx.typeChecker, ctx.referencer || typeNode);
 
-        const members = isUnionType(type) ? type.types.filter((t) => isStringLiteralType(t)) : [];
+        const members = isUnionType(type) ? type.getTypes().filter((t) => isStringLiteralType(t)) : [];
 
-        if (isUnionType(type) && members.length === type.types.length) {
+        if (isUnionType(type) && members.length === type.getTypes().length) {
             return {
                 typeName: TypeName.ENUM,
                 members: members.map((t) => t.value),
@@ -96,7 +98,9 @@ export function resolveLiteralType(
 export function getLiteralValue(typeNode: LiteralTypeNode): string | number | boolean | null {
     let value: boolean | number | string | null;
 
-    switch (typeNode.literal.kind) {
+    const { literal } = typeNode;
+
+    switch (literal.kind) {
         case SyntaxKind.TrueKeyword:
             value = true;
 
@@ -106,11 +110,11 @@ export function getLiteralValue(typeNode: LiteralTypeNode): string | number | bo
 
             break;
         case SyntaxKind.StringLiteral:
-            value = typeNode.literal.text;
+            value = (literal as StringLiteral).text;
 
             break;
         case SyntaxKind.NumericLiteral:
-            value = Number.parseFloat(typeNode.literal.text);
+            value = Number.parseFloat((literal as NumericLiteral).text);
 
             break;
         case SyntaxKind.NullKeyword:
@@ -118,12 +122,12 @@ export function getLiteralValue(typeNode: LiteralTypeNode): string | number | bo
 
             break;
         default:
-            if (isLiteralExpression(typeNode.literal)) {
-                value = typeNode.literal.text;
+            if (isLiteralExpression(literal)) {
+                value = literal.text;
             } else {
                 throw new ResolverUnsupportedError(
-                    `Couldn't resolve literal node: ${typeNode.literal.getText()}`,
-                    typeNode.literal,
+                    `Couldn't resolve literal node: ${literal.getText()}`,
+                    literal,
                 );
             }
     }

@@ -29,6 +29,8 @@ jobs:
               uses: ./.github/actions/install
               with:
                   node-version: ${{ env.PRIMARY_NODE_VERSION }}
+            - name: Check that tsc is TypeScript 7
+              run: npx tsc -v | grep -q '^Version 7\.'
 
     lint:
         name: lint Package

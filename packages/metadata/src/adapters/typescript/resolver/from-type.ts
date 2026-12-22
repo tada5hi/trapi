@@ -5,20 +5,15 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import {
-    SymbolFlags,
-    TypeFlags,
-    isParameter,
-    isPropertyDeclaration,
-    isPropertySignature,
-} from 'typescript';
+import { isParameterDeclaration, isPropertyDeclaration, isPropertySignatureDeclaration } from 'typescript/ast';
+import { SymbolFlags, TypeFlags } from 'typescript/sync';
+import type { Declaration } from 'typescript/ast';
 import type {
-    Declaration,
+    Checker,
     Symbol as TsSymbol,
     Type as TsType,
     UnionType as TsUnionType,
-    TypeChecker,
-} from 'typescript';
+} from 'typescript/sync';
 import { TypeName, UtilityTypeName } from '@trapi/core';
 import type {
     NestedObjectLiteralType,
@@ -63,6 +58,7 @@ import {
 import { isPublicMember } from '../node-utils';
 import { getDeclarationValidators } from '../validator';
 import type { CheckerTypeOptions, PropertyNode, SubResolverContext } from './types';
+import { sortByWrittenOrder } from './written-union';
 
 /**
  * The utility types the checker evaluates. A reference to one of them is
@@ -271,7 +267,7 @@ export function resolveCheckerType(
     if (isIntersectionType(type)) {
         return {
             typeName: TypeName.INTERSECTION,
-            members: type.types.map((member) => ctx.resolveCheckerType(member, ctx.parentNode, partOptions(
+            members: type.getTypes().map((member) => ctx.resolveCheckerType(member, ctx.parentNode, partOptions(
                 type,
                 options,
                 (intersection) => findMemberInstance(member, intersection, ctx),
@@ -331,7 +327,7 @@ function hasDeferredType(type: TsType): boolean {
 
     return isDeferredType(type) || (
         (isUnionType(type) || isIntersectionType(type)) &&
-        type.types.some((member) => hasDeferredType(member))
+        type.getTypes().some((member) => hasDeferredType(member))
     );
 }
 
@@ -393,11 +389,11 @@ export function findMemberInstance(
         if (isUnionType(candidate)) {
             const origin = getUnionOrigin(candidate);
 
-            return [candidate, ...[...(origin?.types ?? []), ...candidate.types].flatMap((member) => members(member))];
+            return [candidate, ...[...(origin?.getTypes() ?? []), ...candidate.getTypes()].flatMap((member) => members(member))];
         }
 
         return isIntersectionType(candidate) ?
-            [candidate, ...candidate.types.flatMap((member) => members(member))] :
+            [candidate, ...candidate.getTypes().flatMap((member) => members(member))] :
             [candidate];
     };
 
@@ -466,7 +462,7 @@ function isInstanceOf(
  */
 function isFixedType(type: TsType): boolean {
     return isUnionType(type) ?
-        type.types.every((member) => isFixedType(member)) :
+        type.getTypes().every((member) => isFixedType(member)) :
         hasTypeFlag(type, FIXED_TYPE_FLAGS);
 }
 
@@ -562,7 +558,11 @@ function resolveNamedType(
  */
 function formatUnionMembers(union: TsUnionType, ctx: SubResolverContext, options: CheckerTypeOptions): Type[] {
     const { typeChecker } = ctx;
-    const { types } = getUnionOrigin(union) ?? union;
+    const types = sortByWrittenOrder(
+        (getUnionOrigin(union) ?? union).getTypes(),
+        ctx.writtenIn,
+        typeChecker,
+    );
 
     const members: Type[] = [];
     let hasNull = false;
@@ -587,9 +587,9 @@ function formatUnionMembers(union: TsUnionType, ctx: SubResolverContext, options
             const base = typeChecker.getBaseTypeOfLiteralType(member);
 
             if (isUnionType(base)) {
-                const count = base.types.length;
+                const count = base.getTypes().length;
                 const complete = i + count <= types.length &&
-                    base.types.every((baseMember, offset) => isSameLiteral(baseMember, types[i + offset]!, ctx));
+                    base.getTypes().every((baseMember, offset) => isSameLiteral(baseMember, types[i + offset]!, ctx));
 
                 if (complete) {
                     members.push(ctx.resolveCheckerType(base, ctx.parentNode));
@@ -715,7 +715,7 @@ function isExpanding(type: TsType, ctx: SubResolverContext): boolean {
 function hasTypeArgument(
     type: TsType,
     argument: TsType,
-    typeChecker: TypeChecker,
+    typeChecker: Checker,
     visited = new Set<TsType>(),
 ): boolean {
     if (visited.has(type)) {
@@ -726,7 +726,7 @@ function hasTypeArgument(
 
     const parts = [
         ...getAliasTypeArguments(type),
-        ...(isUnionType(type) || isIntersectionType(type) ? type.types : []),
+        ...(isUnionType(type) || isIntersectionType(type) ? type.getTypes() : []),
         ...(isTypeReference(type) ? typeChecker.getTypeArguments(type) : []),
     ];
 
@@ -777,8 +777,8 @@ function isSameShape(a: TsType, b: TsType): boolean {
         (isUnionType(a) && isUnionType(b)) ||
         (isIntersectionType(a) && isIntersectionType(b))
     ) {
-        return a.types.length === b.types.length &&
-            a.types.every((member, index) => isSameShape(member, b.types[index]!));
+        return a.getTypes().length === b.getTypes().length &&
+            a.getTypes().every((member, index) => isSameShape(member, b.getTypes()[index]!));
     }
 
     return false;
@@ -788,12 +788,12 @@ function resolveObjectProperties(type: TsType, ctx: SubResolverContext, options:
     const { typeChecker } = ctx;
     const properties: ResolverProperty[] = [];
 
-    for (const symbol of type.getProperties()) {
+    for (const symbol of typeChecker.getPropertiesOfType(type)) {
         // A well-known symbol or a private name is not a property of a document.
         if (
             (symbol.flags & SymbolFlags.Prototype) !== 0 ||
-            symbol.name.startsWith('__@') ||
-            symbol.name.startsWith('__#')
+            symbol.escapedName.startsWith('__@') ||
+            symbol.escapedName.startsWith('__#')
         ) {
             continue;
         }
@@ -903,13 +903,13 @@ function readAnnotation<T>(read: () => T): T | undefined {
 }
 
 export function isPropertyNode(declaration: Declaration): declaration is PropertyNode {
-    return isPropertySignature(declaration) ||
+    return isPropertySignatureDeclaration(declaration) ||
         isPropertyDeclaration(declaration) ||
-        isParameter(declaration);
+        isParameterDeclaration(declaration);
 }
 
 function getPropertyDefault(node: PropertyNode, ctx: SubResolverContext) {
-    if (isPropertySignature(node)) {
+    if (isPropertySignatureDeclaration(node)) {
         return getJSDocTagComment(node, JSDocTagName.DEFAULT);
     }
 

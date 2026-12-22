@@ -14,6 +14,7 @@ export namespace V1 { export interface Item { a: string } }
 export namespace V2 { export interface Item { b: number } export namespace Deep { export interface Item { c: boolean } } }
 declare function make<T>(): T;
 const Visibility = class { id!: string; private count = 0; protected flag!: boolean; #secret = 1; constructor(public name: string, private token: string) {} };
+class Named { id!: string; #secret = 1; }
 const Anonymous = class { id = 1; label!: string; self?: A };
 // Not exported: a class without a name that has private members can not be
 // part of a declaration file.
@@ -23,6 +24,7 @@ class C {
     @Get() @Mount('a') public pickModel(): Partial<Box<A>>['v'] { return undefined as any; }
     @Get() @Mount('a') public anonymous() { return new Anonymous(); }
     @Get() @Mount('a') public visibility() { return new Visibility('', ''); }
+    @Get() @Mount('a') public namedVisibility(): Named { return undefined as any; }
     @Get() @Mount('a') public anonymousList() { return [new Anonymous()]; }
     @Get() @Mount('a') public first() { return make<V1.Item>(); }
     @Get() @Mount('a') public second() { return make<V2.Item>(); }

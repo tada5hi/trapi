@@ -14,6 +14,7 @@ import {
     getModifiers,
     isCallExpression,
     isNumericLiteral,
+    isPrivateIdentifier,
     isStringLiteral,
 } from 'typescript';
 import type { NodeDecorator } from './types';
@@ -74,9 +75,13 @@ export function getNodeDecorators(
 }
 
 /**
- * Whether a member is neither `private` nor `protected`.
+ * Whether a member is neither `private`, `protected` nor named with a `#`.
  */
-export function isPublicMember(node: Node): boolean {
+export function isPublicMember(node: Node & { name?: Node }): boolean {
+    if (node.name && isPrivateIdentifier(node.name)) {
+        return false;
+    }
+
     const modifiers = canHaveModifiers(node) ? getModifiers(node) : undefined;
 
     return !modifiers || modifiers.every(

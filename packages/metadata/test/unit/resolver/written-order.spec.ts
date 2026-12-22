@@ -6,6 +6,7 @@
  */
 
 import {
+    afterAll,
     beforeAll,
     describe,
     expect,
@@ -13,8 +14,11 @@ import {
 } from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import type { InterfaceDeclaration } from 'typescript/ast';
 import type { Metadata, NestedObjectLiteralType, RefObjectType } from '@trapi/core';
 import { generateMetadata } from '../../../src';
+import { displayAsWritten } from '../../../src/adapters/typescript/resolver/written-union';
+import { createTestCompiler } from '../../helpers/compiler';
 
 const packageDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 
@@ -134,5 +138,30 @@ describe('order of written unions', () => {
                 { typeName: 'undefined' },
             ],
         });
+    });
+});
+
+describe('displayAsWritten', () => {
+    const compiler = createTestCompiler();
+
+    afterAll(() => compiler.dispose());
+
+    it.each([
+        ['Box<1 | 2>', 'Box<2 | 1>'],
+        ['{ value: 1 | 2; }', '{ value: 2 | 1; }'],
+        ['Box<1 | 20>', 'Box<1 | 20>'],
+        ['Box<1 | 2.5>', 'Box<1 | 2.5>'],
+        ['Box<-1 | 2>', 'Box<-1 | 2>'],
+        ['Box<11 | 2>', 'Box<11 | 2>'],
+        ['Box<0 | 1 | 2>', 'Box<0 | 1 | 2>'],
+    ])('should write %s as %s', (text, expected) => {
+        const { checker, file } = compiler.program({ 'sample.ts': 'interface Sample { value: 2 | 1 }' });
+
+        expect(displayAsWritten(
+            text,
+            (file('sample.ts').statements[0] as InterfaceDeclaration).members[0],
+            checker,
+            (type) => checker.typeToString(type),
+        )).toEqual(expected);
     });
 });

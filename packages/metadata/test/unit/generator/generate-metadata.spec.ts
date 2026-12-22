@@ -81,10 +81,11 @@ describe('generateMetadata', () => {
                 },
             }],
         });
+        const cache = { enabled: true, directoryPath: path.join(cwd, 'cache') };
         const namesOf = async (pattern: string, allow?: string[]) => {
             const { controllers } = await generateMetadata({
                 entryPoint: [{ cwd, pattern }],
-                cache: false,
+                cache,
                 registry,
                 allow,
             });
@@ -95,7 +96,9 @@ describe('generateMetadata', () => {
         try {
             expect(await namesOf('node_modules/remote-api/index.d.ts')).toEqual(['RemoteController']);
             expect(await namesOf('local.ts', ['**/node_modules/remote-api/**'])).toEqual(['RemoteController']);
+            // The second call must not get the cached result of the first.
             expect(await namesOf('local.ts')).toEqual([]);
+            expect(await namesOf('local.ts', ['**/node_modules/remote-api/**'])).toEqual(['RemoteController']);
         } finally {
             fs.rmSync(cwd, { recursive: true, force: true });
         }

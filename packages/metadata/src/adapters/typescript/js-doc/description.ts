@@ -6,6 +6,8 @@
  */
 
 import {
+    SyntaxKind,
+    canHaveModifiers,
     getJSDocCommentsAndTags,
     getTextOfJSDocComment,
     isClassDeclaration,
@@ -188,6 +190,14 @@ function getOverriddenSymbol(
     name: string,
     checker: Checker,
 ): TsSymbol | undefined {
+    // The type of a base type has the members of its instances only.
+    const isStatic = canHaveModifiers(declaration) &&
+        declaration.getModifiers()?.some((modifier) => modifier.kind === SyntaxKind.StaticKeyword);
+
+    if (isStatic) {
+        return undefined;
+    }
+
     for (const type of getBaseTypeNodes(declaration)) {
         const overridden = checker.getPropertyOfType(checker.getTypeAtLocation(type), name);
 

@@ -182,4 +182,20 @@ describe('getSymbolDescription', () => {
         expect(describeFirst(model!)).toBeUndefined();
         expect(describeFirst(partner!)).toEqual('Its own.');
     });
+
+    it('should not describe a static member by the one of an instance', () => {
+        const program = compiler.program({
+            'sample.ts': `
+                class Base {
+                    /** Of the instance. */
+                    value!: string;
+                }
+                class Derived extends Base { static value: string; }
+            `,
+        });
+        const [, derived] = program.file('sample.ts').statements as unknown as ClassDeclaration[];
+        const { name } = derived!.members[0] as unknown as { name: Node };
+
+        expect(getSymbolDescription(program.checker.getSymbolAtLocation(name)!, program.checker)).toBeUndefined();
+    });
 });

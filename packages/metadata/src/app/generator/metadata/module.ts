@@ -319,7 +319,8 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
                 !this.isAllowedPath(fileName)
             ) {
                 hash.update(fs.readFileSync(fileName));
-                hash.update('\0');
+                // The same file has controllers if it is selected.
+                hash.update('\0skipped\0');
 
                 return;
             }

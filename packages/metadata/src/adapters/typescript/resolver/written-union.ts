@@ -133,8 +133,10 @@ export function displayAsWritten(
             const members = new Set(type.getTypes());
 
             union.text = {
-                // Not where it is a part of a longer union.
-                pattern: new RegExp(`(?<! \\| )${escapeRegExp(display(type))}(?! \\| )`, 'g'),
+                // Not where it is a part of a longer union, or where its first
+                // or last member is a part of a longer one (`1 | 2` in
+                // `1 | 20`, `A | B` in `A | B[]`).
+                pattern: new RegExp(`(?<! \\| |[\\w$.-])${escapeRegExp(display(type))}(?! \\| |[\\w$.<[])`, 'g'),
                 written: union.members
                     .filter((member) => !hasTypeFlag(member, TypeFlags.Null | TypeFlags.Undefined) || members.has(member))
                     .map((member) => display(member))

@@ -43,8 +43,12 @@ Tests are organized by module:
 ```
 packages/metadata/test/
 ├── vitest.config.ts
+├── helpers/
+│   └── compiler.ts     # createTestCompiler()
+├── parity/             # Recorded results of the parity corpus
 ├── unit/
 │   ├── cache.spec.ts
+│   ├── public-api.spec.ts # Runtime exports of the package
 │   ├── decorator/
 │   ├── generator/
 │   │   ├── metadata.spec.ts          # Core metadata generation
@@ -59,12 +63,17 @@ packages/metadata/test/
 │   │   ├── utility-types.spec.ts     # Partial/Pick/Omit/Record/NonNullable/... coverage
 │   │   ├── never-type.spec.ts        # never in returns, unions, and exhaustive checks
 │   │   ├── error-paths.spec.ts       # Invalid inputs, empty metadata, edge cases
+│   │   ├── lifecycle.spec.ts         # Compiler process ends after success, errors and a crash
+│   │   ├── request-budget.spec.ts    # Number of requests to the compiler process
 │   │   ├── finalize.spec.ts          # Finalizer order (preset, extends, inline registry), cache
 │   │   ├── success-response.spec.ts  # successProduces, no-content statuses, reason phrases
 │   │   └── description-status.spec.ts # Preset @Description status resolution
 │   ├── resolver/
+│   │   ├── parity.spec.ts             # Parity corpus against its recorded results
+│   │   ├── order-independence.spec.ts # Same type, whatever was resolved before it
+│   │   └── written-order.spec.ts      # Order of written and computed unions
 │   └── utils/
-└── data/         # Test fixtures (controller files with decorators)
+└── data/         # Test fixtures (controller files with decorators), data/parity for the corpus
 
 packages/swagger/test/
 ├── vitest.config.ts
@@ -88,7 +97,16 @@ packages/swagger/test/
 - **Metadata tests** use fixture controller files in `test/data/` decorated with TRAPI decorators, then verify the extracted metadata structure
 - **Swagger tests (legacy)** load pre-built `metadata.json` via `locter`, generate specs, and assert with `jsonata` expressions
 - **Swagger tests (spec compliance)** construct metadata inline using `test/helpers/metadata-builder.ts` factory functions, generate specs, and assert directly on the output objects. This pattern is self-contained, tests exactly one behavior per test, and doesn't depend on shared fixture files.
-- Tests that need the TypeScript compiler create a program from fixture files and pass it to the generators
+- Tests that need the TypeScript compiler use `createTestCompiler()` (`packages/metadata/test/helpers/compiler.ts`): one compiler process per spec file, ended in `afterAll`
+
+### Resolver and compiler process
+
+A change to the type resolver or to the access to the compiler has to keep these specs green:
+
+- **Parity corpus** (`resolver/parity.spec.ts`): every fixture method in `test/data/parity/` against its recorded result in `test/parity/expected.json`. After an intended change, run the spec with `UPDATE_PARITY=1` and review the difference. See [type-first resolution](topics/type-first-resolution.md).
+- **Order independence** (`resolver/order-independence.spec.ts`): every finite input of the corpus gives the same type alone and after all other methods of its fixture, in both orders. A named type is cached, so its content must not depend on what reached it first.
+- **Lifecycle** (`generator/lifecycle.spec.ts`): the compiler process ends after success, an error and a crash, and a crash is reported instead of giving an incomplete result.
+- **Request budget** (`generator/request-budget.spec.ts`): an upper limit for the requests to the compiler process per fixture. Requests decide the duration of a run and, unlike time, are the same on every machine. If it fails, look for a question that is asked per node instead of together; see [TypeScript API](topics/typescript-api.md#cost).
 
 ## Assertion Conventions
 
@@ -125,33 +143,4 @@ The metadata resolver's output shape for a given input is deterministic. Tests s
 
 ## Swagger Spec Compliance Tests
 
-The following test files use inline metadata to verify OpenAPI compliance:
-
-| File | What it tests |
-|------|--------------|
-| `ref-sibling-properties.spec.ts` | `$ref` must be the only key in a schema object (v3.0); v3.1/v3.2 allow siblings |
-| `nullable-types.spec.ts` | V2 `x-nullable`, V3 `nullable`, nullable refs |
-| `enum-compliance.spec.ts` | String/numeric/mixed enums, `x-enum-varnames`, V3 `anyOf` |
-| `multiple-responses.spec.ts` | Multiple status codes, void 204, response examples |
-| `security-schemes.spec.ts` | Basic, API key, OAuth2 flows, AND/OR security |
-| `file-upload.spec.ts` | V2 `type: file` formData, V3 multipart requestBody |
-| `intersection-types.spec.ts` | V2 flattened properties, V3 `allOf` |
-| `additional-properties.spec.ts` | V2 boolean vs V3 typed schema |
-| `edge-cases.spec.ts` | Empty required arrays, void responses, spec structure |
-| `error-paths.spec.ts` | Duplicate body params, body+form and bodyProp+form conflict, cookie filtering, hidden methods |
-| `schema-validation.spec.ts` | V2/V3 output validated against official OAI JSON Schemas |
-| `config-variations.spec.ts` | specificationExtra merging, collectionFormat, info defaults |
-| `generate-swagger.spec.ts` | `generateSwagger()` entry-point wiring (pre-built metadata vs options) |
-| `never-type.spec.ts` | `never` returns emit no schema |
-| `union-composition.spec.ts` | Union vs discriminated-union emission |
-| `union-type-endpoint.spec.ts` | Union parameter/return types against a live endpoint |
-| `primitive-endpoint.spec.ts`, `parameterized-endpoint.spec.ts`, `type-endpoint.spec.ts`, `abstract-entity-endpoint.spec.ts` | End-to-end endpoint coverage from fixture controllers |
-| `v3.spec.ts` | V3-family version dispatch (v3 vs v3.1 vs v3.2) |
-| `tag-cascade.spec.ts` | Controller→method tag/response cascade in V3, omitted empty `tags` |
-| `path-variables.spec.ts` | Undeclared path-template variables synthesized as required path parameters; `data.pathParameters` descriptions for synthesized and declared path parameters |
-| `parameter-flags.spec.ts` | `allowEmptyValue` emitted only for query parameters (V3) and nowhere in V2; `allowReserved` never emitted; the only `validateV31Spec` coverage of a document carrying operation parameters — the v3.0 schema is Draft-04 and cannot catch the query-only rule |
-| `content-types.spec.ts` | Consumes/produces resolution: method, controller cascade, document defaults, form-data |
-| `metadata-immutability.spec.ts` | Emission leaves `Metadata` byte-identical; repeated and cross-version emission from one object is stable; the `@BodyProp` merge runs once per operation rather than accumulating across mounts |
-| `body-bodyprop-named-type.spec.ts` | `@Body` of a non-object-literal type plus `@BodyProp` keeps both halves: V3 composes with `allOf` (refObject, refAlias, `any`, `object`), V2 flattens a refObject (through `referenceTypes`, with full property/model annotation fidelity) or an alias chain onto one; an intersection or an open `any`/`object` body is also flattened — `getSchemaForIntersectionType` carries `required` across but not per-member property annotations. A `refObject` body rejects in both emitters if its `refName` has no matching (or a wrong-kind) `referenceTypes` entry, rather than V3 composing a dangling/wrong `$ref`. A body with no object shape at all (scalar, array, **union**, alias over any of them, **cyclic alias**) is rejected by both emitters with `SWAGGER_BODY_PROP_TYPE_CONFLICT` rather than emitting an unsatisfiable schema or losing a half. Every case is asserted for both emitters — the V2/V3 parity is the point |
-| `success-response.spec.ts` | A schema-less `204` emits no body (V2/V3/V3.1); a `200` with its own `produces` next to a `409`: V3 scopes it per response, V2 lists it operation-wide |
-| `v2-parameter-types.spec.ts` | Swagger 2.0 non-body parameters carry an inline `type`: `refEnum`/`refAlias` dereferenced, cyclic aliases guarded, `object`/unmodellable shapes floored to `string`, body parameters keep their `$ref` |
+The specs in `packages/swagger/test/unit/specification/` use inline metadata to verify OpenAPI compliance, for the V2 and the V3 emitter. What each file covers: [swagger tests](topics/swagger-tests.md). Only `validateV31Spec` catches a parameter field that is not allowed at its location; the bundled v3.0 schema does not.

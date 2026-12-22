@@ -73,20 +73,21 @@ packages/metadata/src/
 ├── core/                   # TS-coupled contracts (everything framework-neutral lives in @trapi/core)
 │   ├── config/             # MetadataGenerateOptions, MetadataGeneratorOptions, EntryPoint (uses CacheOptions)
 │   ├── metadata/           # Metadata, IMetadataGenerator, IGeneratorContext, IResolverContext, IReferenceTypeRegistry, MetadataGeneratorContext
-│   └── error/              # MetadataError (base), ConfigError, GeneratorError, ParameterError, ResolverError, ValidatorError + their *-codes files
+│   └── error/              # MetadataError (base), ConfigError, GeneratorError, ParameterError, ResolverError, ValidatorError + their *-codes files; compiler.ts wraps failures of the compiler process
 │
 ├── adapters/               # Infrastructure adapters
 │   ├── typescript/         # TypeScript compiler adapter
+│   │   ├── checker/        # Access to the checker, its types and symbols; the remembering checker of a run
 │   │   ├── resolver/       # TypeNodeResolver + sub-resolvers (primitive, union, mapped, ...)
 │   │   ├── node-utils/     # TS AST helpers
-│   │   ├── js-doc/         # JSDoc tag extraction
+│   │   ├── js-doc/         # JSDoc tags and descriptions
 │   │   ├── initializer.ts  # Literal-value extraction from initializers
 │   │   └── validator/      # Validator decorator parsing
 │   ├── decorator/          # TS-coupled half of the decorator system
 │   │   ├── orchestrator/   # applyDecoratorHandlers, applyJsDocHandlers, buildHandlerContext
 │   │   └── typescript/     # buildDecoratorSources, buildJsDocSources, readNodeDecorators
-│   ├── filesystem/         # scanSourceFiles, tsconfig loader
-│   └── cache/              # CacheClient, buildCacheOptions, hashRegistry, generateFileHash
+│   ├── filesystem/         # scanSourceFiles, resolveCompilerOptions (tsconfig)
+│   └── cache/              # CacheClient, buildCacheOptions, composeCacheKey, hashRegistry, hashCompilerOptions
 │
 ├── app/                    # Use-case orchestration
 │   ├── generate.ts         # generateMetadata() — public entry point
@@ -94,6 +95,8 @@ packages/metadata/src/
 │
 └── index.ts                # Public exports (does NOT re-export @trapi/core)
 ```
+
+`src/index.ts` names every export: `generateMetadata`, its option types, the error classes with their codes and guards, and the cache file name constants. Generators, resolvers, the orchestrator and the cache are internal. `public-api.spec.ts` pins the runtime exports.
 
 ## Package: `@trapi/swagger`
 

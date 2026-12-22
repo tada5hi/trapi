@@ -8,16 +8,16 @@ npm install --save @trapi/swagger
 
 ## Requirements
 
-- **Node.js** ≥ 22
-- **TypeScript** ≥ 5 — required through `@trapi/metadata`, which uses the compiler API at runtime.
+- **Node.js** ≥ 24
+- **TypeScript** ≥ 7.1.2 — only for [`@trapi/metadata`](/guide/metadata-installation), which uses the compiler API at runtime. `@trapi/swagger` itself does not need it.
 
-`@trapi/metadata` is a direct dependency of `@trapi/swagger`, so installing swagger pulls it in transitively. Install it explicitly too if you want to import its types (`Metadata`, `MetadataGenerateOptions`) in your own code:
+`@trapi/swagger` takes finished metadata and does not depend on `@trapi/metadata`. Install that package too if you want to extract the metadata from TypeScript sources:
 
 ```bash
 npm install --save @trapi/metadata
 ```
 
-If you want `@trapi/swagger` to run metadata extraction itself (by passing `MetadataGenerateOptions` to `generateSwagger`), you also need a decorator mapping installed — a shipped preset (`@trapi/preset-decorators-express` or `@trapi/preset-typescript-rest`), or your own:
+For the extraction you also need a decorator mapping — a shipped preset (`@trapi/preset-decorators-express` or `@trapi/preset-typescript-rest`), or your own:
 
 ```bash
 npm install --save @trapi/preset-decorators-express @decorators/express

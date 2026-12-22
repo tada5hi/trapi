@@ -8,10 +8,14 @@ npm install --save @trapi/metadata
 
 ## Peer Requirements
 
-- **Node.js** ≥ 22
-- **TypeScript** ≥ 5 — required at runtime because TRAPI drives the TypeScript compiler API to analyse your source. The version from your project is used; TRAPI does not bundle one.
+- **Node.js** ≥ 24
+- **TypeScript** ≥ 7.1.2 — required at runtime because TRAPI drives the TypeScript compiler API to analyse your source. The version from your project is used; TRAPI does not bundle one.
 
-TypeScript is declared as a peer dependency, so your project's `typescript` version is the one TRAPI will use.
+TypeScript is declared as a peer dependency, so your project's `typescript` version is the one TRAPI will use. The compiler is a native binary, which the `typescript` package installs for your platform through `optionalDependencies`. Install with optional dependencies, and on the platform you run on.
+
+::: tip Using typescript-eslint?
+`typescript-eslint` still needs TypeScript 6. Install that version under an alias that only ESLint uses, see [Migrating from 2.x to 3.0](/guide/migration-3.0#eslint-and-other-tools-that-need-typescript-6).
+:::
 
 ## Module Format
 

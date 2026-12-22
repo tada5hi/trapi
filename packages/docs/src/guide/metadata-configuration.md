@@ -150,9 +150,20 @@ tsconfig: {
 }
 ```
 
-If omitted, TRAPI uses a permissive default that accepts most projects. For consistent behaviour between your build and metadata generation, point at the same `tsconfig.json` you compile with.
+An inline object is written like a `tsconfig.json`: `target: 'ES2022'`, not the enum value of the compiler API. Only its `compilerOptions` are read; to use `extends`, pass a path.
 
-A path is parsed with TypeScript's own config parser, so `extends` chains are followed and `paths` resolve against the `baseUrl` of the config that declares it — a package config inheriting `baseUrl` from a monorepo root behaves the same as it does under `tsc`.
+If omitted, the default options of the compiler apply. For consistent behaviour between your build and metadata generation, point at the same `tsconfig.json` you compile with.
+
+A relative path resolves against `process.cwd()`. The file is parsed with TypeScript's own config parser, so `extends` chains are followed and `paths` resolve against the directory of the config that declares them — a package config inheriting `paths` from a monorepo root behaves the same as it does under `tsc`.
+
+A `tsconfig` that cannot be used stops the generation with a `ConfigError`:
+
+| Code | Thrown when |
+| --- | --- |
+| `CONFIG_TSCONFIG_NOT_FOUND` | The file does not exist. |
+| `CONFIG_TSCONFIG_INVALID` | The file or the inline object has an error, an unknown option, or an option that TypeScript 7 has removed (`baseUrl`, `target: 'ES5'`, `moduleResolution: 'node'`). |
+
+A valid config whose `files` or `include` match nothing is accepted, because the files to analyse come from `entryPoint`. For the replacements of removed options see [Migrating from 2.x to 3.0](/guide/migration-3.0#_1-a-broken-tsconfig-stops-the-generation).
 
 ## Typical Configurations
 

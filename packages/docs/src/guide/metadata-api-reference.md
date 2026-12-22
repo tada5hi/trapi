@@ -1,6 +1,6 @@
 # @trapi/metadata — API Reference
 
-Every name in this reference is part of the stable public surface. Anything not documented here should be treated as internal even if it is re-exported.
+Every name in this reference is part of the stable public surface. The entry point, its options and the errors are exported by `@trapi/metadata`; the metadata types, type guards, preset functions and handler helpers are exported by `@trapi/core`, which `@trapi/metadata` does not re-export.
 
 ## Functions
 
@@ -43,10 +43,6 @@ async function resolvePresetByName(name: string): Promise<Preset>;
 
 Loads a preset module by string identifier. Looks for a `preset` named export, then the default export, then the module itself.
 
-### `applyDecoratorHandlers(node, handlers, draft, options)` / `applyJsDocHandlers(...)`
-
-Low-level orchestrator entry points. Most consumers won't use these directly — `generateMetadata` runs them internally on every controller / method / parameter node. They are exported for advanced extension scenarios (custom generators, fixture-driven tests).
-
 ## Types
 
 ### `MetadataGenerateOptions`
@@ -61,7 +57,8 @@ type MetadataGeneratorOptions = {
     ignore?: string[];
     allow?: string[];
     cache?: string | boolean | Partial<CacheOptions>;
-    preset?: string;
+    preset?: string | Preset;
+    registry?: Registry;
     strict?: boolean | 'throw';
     onUnmatchedDecorator?: (reports: UnmatchedDecoratorReport[]) => void;
 };
@@ -194,13 +191,11 @@ interface ValidatorMeta {}
 
 ```typescript
 type CacheOptions = {
-    enabled: boolean;          // default: true when cache is explicitly configured
+    enabled: boolean;          // default: true
     directoryPath: string;     // default: os.tmpdir()
-    fileName?: string;         // default: metadata-{hash}.json
-    clearAtRandom: boolean;    // prune stale entries ~10% of the time; default: true outside of NODE_ENV=test
+    fileName?: string;         // default: .trapi-metadata-{cacheKey}.json
+    maxAgeMs: number;          // older cache files are deleted after a save; default: 7 days, 0 keeps them
 };
-
-type CacheOptionsInput = Partial<CacheOptions>;
 ```
 
 Accepted inputs to `MetadataGenerateOptions.cache`:
@@ -285,15 +280,21 @@ See [Decorators & Presets](/guide/metadata-decorators) for the full handler API 
 ### `TsConfig`
 
 ```typescript
-type TsCompilerOptions = CompilerOptions;  // re-exported from 'typescript'
+type TsCompilerOptions = Record<string, unknown>;  // as in a tsconfig.json, e.g. { target: 'ES2022' }
 
 type TsConfig = {
     compilerOptions?: TsCompilerOptions;
-    [key: string]: any;        // standard tsconfig fields like include, exclude, files, references
+    [key: string]: unknown;    // accepted, but not read
 };
 ```
 
+See [Configuration](/guide/metadata-configuration#tsconfig) for how an invalid config is reported.
+
 ## Constants
+
+### `CACHE_FILE_PREFIX`, `CACHE_FILE_SUFFIX`
+
+The parts of a cache file name around the cache key: `.trapi-metadata-` and `.json`. Use them to find the cache files in a directory. A cache with a `fileName` option uses that name as it is instead.
 
 ### `ParamKind`, `MarkerName`, `NumericKind`, `DecoratorTargetKind`, `CollectionKind`
 
@@ -341,13 +342,13 @@ enum TypeName {
 All errors are subclasses of `MetadataError`:
 
 - `MetadataError` — base
-- `GeneratorError` — raised while generating metadata (invalid decorator usage, etc.)
+- `GeneratorError` — raised while generating metadata (invalid decorator usage, etc.), and with the code `GENERATOR_COMPILER_FAILED` when the compiler process fails
 - `ResolverError` — raised while resolving a TypeScript type
-- `ConfigError` — raised for invalid configuration (codes: `TSCONFIG_MALFORMED`, `PRESET_NOT_FOUND`, `PRESET_MISSING`)
+- `ConfigError` — raised for invalid configuration (codes: `CONFIG_TSCONFIG_NOT_FOUND`, `CONFIG_TSCONFIG_INVALID`, `CONFIG_PRESET_MISSING`)
 - `ParameterError` — raised for invalid parameter decorators
 - `ValidatorError` — raised for validator decorator misuse
 
-Each carries a `code` property for programmatic handling. Use the corresponding `isFooError()` type guard to narrow:
+Each except `ResolverError` carries a `code` property for programmatic handling; the codes are exported as `ConfigErrorCode`, `GeneratorErrorCode`, `ParameterErrorCode` and `ValidatorErrorCode`. Use `isGeneratorError()` or `isResolverError()` to narrow:
 
 ```typescript
 import { isResolverError } from '@trapi/metadata';
@@ -356,7 +357,7 @@ try {
     await generateMetadata({ ... });
 } catch (error) {
     if (isResolverError(error)) {
-        console.error('Resolver failed at', error.location);
+        console.error(`Resolver failed at ${error.file}:${error.line}`);
     }
     throw error;
 }
@@ -400,4 +401,4 @@ Enumerate decorator/JSDoc names whose `marker` matches the predicate. Used by th
 
 The names above are the **documented public contract**. Breaking changes to anything listed here will bump the major version.
 
-`@trapi/metadata` also re-exports internals from the root entry — implementation classes (`MetadataGenerator`, `TypeNodeResolver`), low-level helpers (`hasOwnProperty`, `normalizePath`, `isStringArray`), and port interfaces (`IMetadataGenerator`, `IControllerGenerator`, `IParameterGenerator`, …). These are available for advanced extension scenarios (custom resolvers, alternative generators, adapter implementations), but they are not documented here as part of the stable surface and may change between minor versions. Pin a specific version if you rely on them.
+`@trapi/metadata` exports nothing else. Its generators, type resolver and cache are internal; for the exports that 2.x had see [Migrating from 2.x to 3.0](/guide/migration-3.0#_4-removed-exports-of-trapi-metadata).

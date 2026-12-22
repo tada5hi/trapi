@@ -60,6 +60,7 @@ import {
     getJSDocTagComment,
     hasJSDocTag,
 } from '../js-doc';
+import { isPublicMember } from '../node-utils';
 import { getDeclarationValidators } from '../validator';
 import type { CheckerTypeOptions, PropertyNode, SubResolverContext } from './types';
 
@@ -799,6 +800,12 @@ function resolveObjectProperties(type: TsType, ctx: SubResolverContext, options:
 
         const declaration = getSymbolDeclaration(symbol);
         const node = declaration && isPropertyNode(declaration) ? declaration : undefined;
+
+        // An instance of a class without a name also lists its private and
+        // protected members.
+        if (node && !isPublicMember(node)) {
+            continue;
+        }
 
         if (node && hasJSDocTag(node, JSDocTagName.IGNORE)) {
             continue;

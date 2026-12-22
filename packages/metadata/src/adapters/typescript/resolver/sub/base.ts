@@ -11,23 +11,11 @@ import {
     canHaveModifiers,
     getModifiers,
 } from 'typescript';
-
+import { isPublicMember } from '../../node-utils';
 
 export class ResolverBase {
     protected hasPublicModifier(node: Node) {
-        if (!canHaveModifiers(node)) {
-            return true;
-        }
-
-        const modifiers = getModifiers(node);
-
-        if (!modifiers) {
-            return true;
-        }
-
-        return modifiers.every(
-            (modifier) => modifier.kind !== SyntaxKind.ProtectedKeyword && modifier.kind !== SyntaxKind.PrivateKeyword,
-        );
+        return isPublicMember(node);
     }
 
     protected hasStaticModifier(node: Node) {

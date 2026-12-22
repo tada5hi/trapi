@@ -7,8 +7,11 @@
 
 import type { Node } from 'typescript';
 import {
+    SyntaxKind,
     canHaveDecorators,
+    canHaveModifiers,
     getDecorators,
+    getModifiers,
     isCallExpression,
     isNumericLiteral,
     isStringLiteral,
@@ -68,4 +71,15 @@ export function getNodeDecorators(
         });
 
     return typeof isMatching === 'undefined' ? items : items.filter(isMatching);
+}
+
+/**
+ * Whether a member is neither `private` nor `protected`.
+ */
+export function isPublicMember(node: Node): boolean {
+    const modifiers = canHaveModifiers(node) ? getModifiers(node) : undefined;
+
+    return !modifiers || modifiers.every(
+        (modifier) => modifier.kind !== SyntaxKind.ProtectedKeyword && modifier.kind !== SyntaxKind.PrivateKeyword,
+    );
 }

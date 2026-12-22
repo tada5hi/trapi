@@ -13,12 +13,15 @@ export interface Box<T> { v: T }
 export namespace V1 { export interface Item { a: string } }
 export namespace V2 { export interface Item { b: number } export namespace Deep { export interface Item { c: boolean } } }
 declare function make<T>(): T;
+const Visibility = class { id!: string; private count = 0; protected flag!: boolean; #secret = 1; constructor(public name: string, private token: string) {} };
 const Anonymous = class { id = 1; label!: string; self?: A };
 @Controller() @Mount('x')
 export class C {
     @Get() @Mount('a') public pick(): Pick<Box<string>, 'v'>['v'] { return undefined as any; }
     @Get() @Mount('a') public pickModel(): Partial<Box<A>>['v'] { return undefined as any; }
     @Get() @Mount('a') public anonymous() { return new Anonymous(); }
+    // @ts-expect-error TS4094: allowed without declaration files only.
+    @Get() @Mount('a') public visibility() { return new Visibility('', ''); }
     @Get() @Mount('a') public anonymousList() { return [new Anonymous()]; }
     @Get() @Mount('a') public first() { return make<V1.Item>(); }
     @Get() @Mount('a') public second() { return make<V2.Item>(); }

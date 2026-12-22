@@ -10,11 +10,11 @@ import type {
     JSDoc,
     JSDocTag,
     Node,
-} from 'typescript';
-import { SyntaxKind, isJSDocParameterTag } from 'typescript';
+} from 'typescript/ast';
+import { SyntaxKind, isJSDocParameterTag } from 'typescript/ast';
 import { MetadataError } from '../../../core/error';
 import type { JSDocTagName } from './constants';
-import { transformJSDocComment } from './utils';
+import { getPlainJSDocComment, transformJSDocComment } from './utils';
 
 // -----------------------------------------
 // Description
@@ -34,19 +34,7 @@ export function getJSDocDescription(node: Node, index?: number) : string | undef
 // -----------------------------------------
 
 export function getJSDoc(node: Node, index?: number) : undefined | JSDoc {
-    if (!('jsDoc' in node)) {
-        return undefined;
-    }
-
-    const jsDoc : JSDoc[] | undefined = (node as any).jsDoc as JSDoc[];
-
-    if (!jsDoc || !Array.isArray(jsDoc) || !jsDoc.length) {
-        return undefined;
-    }
-
-    index = index ?? 0;
-
-    return jsDoc.length > index && index >= 0 ? jsDoc[index] : undefined; // jsDoc[0] else case
+    return node.jsDoc?.[index ?? 0];
 }
 
 export function getJSDocTags(
@@ -95,13 +83,8 @@ export function hasJSDocTag(node: Node, tagName: ((tag: JSDocTag) => boolean) | 
 
 export function getJSDocTagComment(node: Node, tagName: ((tag: JSDocTag) => boolean) | `${JSDocTagName}`) : undefined | string {
     const tags : JSDocTag[] = getJSDocTags(node, tagName);
-    const first = tags[0];
 
-    if (!first || typeof first.comment !== 'string') {
-        return undefined;
-    }
-
-    return first.comment;
+    return getPlainJSDocComment(tags[0]?.comment);
 }
 
 // -----------------------------------------
@@ -121,10 +104,10 @@ export function getJSDocTagNames(node: Node, requireTagName = false) : string[] 
             }
 
             if (tag.comment === undefined) {
-                throw new MetadataError(`Orphan tag: @${String(tag.tagName.text || tag.tagName.escapedText)} must be followed by a parameter name.`);
+                throw new MetadataError(`Orphan tag: @${tag.tagName.text} must be followed by a parameter name.`);
             }
 
-            return typeof tag.comment === 'string' ? tag.comment.startsWith(parameterName) : false;
+            return getPlainJSDocComment(tag.comment)?.startsWith(parameterName) ?? false;
         });
     } else {
         tags = getJSDocTags(node as any, (tag) => (requireTagName ? tag.comment !== undefined : true));

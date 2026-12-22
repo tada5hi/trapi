@@ -5,19 +5,53 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Node } from 'typescript';
+import type {
+    Decorator,
+    Node,
+    ParameterDeclaration,
+    PropertyDeclaration,
+    PropertyName,
+    PropertySignatureDeclaration,
+} from 'typescript/ast';
 import {
     SyntaxKind,
     canHaveDecorators,
     canHaveModifiers,
-    getDecorators,
-    getModifiers,
     isCallExpression,
+    isComputedPropertyName,
+    isDecorator,
     isNumericLiteral,
+    isParameterDeclaration,
     isPrivateIdentifier,
     isStringLiteral,
-} from 'typescript';
+} from 'typescript/ast';
 import type { NodeDecorator } from './types';
+
+/**
+ * The decorators of a node, which are kept among its modifiers.
+ */
+export function getDecorators(node: Node): Decorator[] {
+    return canHaveDecorators(node) ? [...(node.modifiers ?? [])].filter((modifier): modifier is Decorator => isDecorator(modifier)) : [];
+}
+
+/**
+ * Whether a property or parameter is declared with a question mark.
+ */
+export function hasQuestionToken(
+    node: PropertySignatureDeclaration | PropertyDeclaration | ParameterDeclaration,
+): boolean {
+    return isParameterDeclaration(node) ?
+        !!node.questionToken :
+        node.postfixToken?.kind === SyntaxKind.QuestionToken;
+}
+
+/**
+ * Whether a member of a class or an interface has a name, as far as its syntax
+ * tells: a computed name can be any.
+ */
+export function canBeNamed(member: Node & { name?: PropertyName }, name: string): boolean {
+    return !!member.name && (isComputedPropertyName(member.name) || member.name.text === name);
+}
 
 /**
  * Get Decorators for a specific node.
@@ -29,17 +63,7 @@ export function getNodeDecorators(
     node: Node,
     isMatching?: (data: NodeDecorator) => boolean,
 ): NodeDecorator[] {
-    if (!canHaveDecorators(node)) {
-        return [];
-    }
-
-    const decorators = getDecorators(node);
-
-    if (typeof decorators === 'undefined') {
-        return [];
-    }
-
-    const items = decorators
+    const items = getDecorators(node)
         .map((d) => {
             const result: any = {
                 arguments: [],
@@ -82,7 +106,7 @@ export function isPublicMember(node: Node & { name?: Node }): boolean {
         return false;
     }
 
-    const modifiers = canHaveModifiers(node) ? getModifiers(node) : undefined;
+    const modifiers = canHaveModifiers(node) ? node.getModifiers() : undefined;
 
     return !modifiers || modifiers.every(
         (modifier) => modifier.kind !== SyntaxKind.ProtectedKeyword && modifier.kind !== SyntaxKind.PrivateKeyword,

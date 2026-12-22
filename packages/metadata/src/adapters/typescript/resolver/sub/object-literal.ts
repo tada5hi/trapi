@@ -9,22 +9,23 @@ import {
     isIdentifier,
     isIndexSignatureDeclaration,
     isNumericLiteral,
-    isPropertySignature,
+    isPropertySignatureDeclaration,
     isStringLiteral,
     isTypeLiteralNode,
-} from 'typescript';
+} from 'typescript/ast';
 import type {
     IndexSignatureDeclaration,
     ParameterDeclaration,
     PropertyDeclaration,
-    PropertySignature,
+    PropertySignatureDeclaration,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
 import {
     JSDocTagName,
     getJSDocTagComment,
     hasJSDocTag,
 } from '../../js-doc';
+import { hasQuestionToken } from '../../node-utils';
 import { getDeclarationValidators } from '../../validator';
 import { TypeName, isStringType  } from '@trapi/core';
 import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
@@ -44,7 +45,7 @@ export function resolveObjectLiteralType(
     }
 
     const properties: ResolverProperty[] = typeNode.members
-        .filter((member): member is PropertySignature => isPropertySignature(member) && !ctx.isOverridden(member))
+        .filter((member): member is PropertySignatureDeclaration => isPropertySignatureDeclaration(member) && !ctx.isOverridden(member))
         .reduce((res, propertySignature) => {
             if (!propertySignature.type) {
                 throw new ResolverUnsupportedError('No valid type found for property declaration.', propertySignature);
@@ -64,7 +65,7 @@ export function resolveObjectLiteralType(
                 description: ctx.getNodeDescription(propertySignature),
                 format: getNodeFormat(propertySignature),
                 name: getPropertyName(propertySignature),
-                required: !propertySignature.questionToken,
+                required: !hasQuestionToken(propertySignature),
                 type,
                 validators: getDeclarationValidators(propertySignature) || {},
             };
@@ -90,7 +91,7 @@ export function resolveObjectLiteralType(
         }
 
         additionalType = ctx.resolveType(
-            indexSignatureDeclaration.type,
+            indexSignatureDeclaration.type as TypeNode,
             ctx.parentNode,
             ctx.context,
         );
@@ -104,12 +105,12 @@ export function resolveObjectLiteralType(
 }
 
 function getNodeFormat(
-    node: PropertySignature | PropertyDeclaration | ParameterDeclaration,
+    node: PropertySignatureDeclaration | PropertyDeclaration | ParameterDeclaration,
 ) {
     return getJSDocTagComment(node, JSDocTagName.FORMAT);
 }
 
-function getPropertyName(node: PropertySignature): string {
+function getPropertyName(node: PropertySignatureDeclaration): string {
     if (isIdentifier(node.name)) {
         return node.name.text;
     }

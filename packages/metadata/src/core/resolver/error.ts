@@ -7,7 +7,7 @@
 
 import { normalize } from 'node:path';
 import { isBaseError } from '@ebec/core';
-import type { Node, TypeNode } from 'typescript';
+import type { Node, TypeNode } from 'typescript/ast';
 import { MetadataError } from '../error/base';
 
 export class ResolverError extends MetadataError {

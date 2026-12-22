@@ -4,7 +4,8 @@
  * For the full copyright and license information,
  * view the LICENSE file that was distributed with this source code.
  */
-import type { CompilerOptions, Node, TypeChecker } from 'typescript';
+import type { Node } from 'typescript/ast';
+import type { API, Checker, CompilerOptions } from 'typescript/sync';
 import type { MetadataGeneratorOptions } from '../config';
 import type {
     DependencyResolver,
@@ -18,11 +19,20 @@ import type {
 export type MetadataGeneratorContext = {
     options: MetadataGeneratorOptions,
     sourceFiles: string[],
-    compilerOptions?: CompilerOptions
+    /**
+     * The connection to the compiler process, owned by the caller.
+     */
+    api: API,
+    compilerOptions: CompilerOptions,
 };
 
 export interface IMetadataGenerator {
     generate(): Promise<Metadata>;
+
+    /**
+     * Release the program in the compiler process.
+     */
+    dispose(): void;
 }
 
 /**
@@ -30,7 +40,7 @@ export interface IMetadataGenerator {
  * Contains only what TypeNodeResolver needs — no generator methods.
  */
 export interface IResolverContext {
-    readonly typeChecker: TypeChecker;
+    readonly typeChecker: Checker;
     readonly nodes: Node[];
     readonly registry: Registry;
     readonly resolverCache: IResolverCache;

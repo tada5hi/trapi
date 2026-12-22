@@ -12,7 +12,7 @@ import type {
     Identifier,
     MethodDeclaration,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
 import {
     ParameterSource,
     isNeverType,

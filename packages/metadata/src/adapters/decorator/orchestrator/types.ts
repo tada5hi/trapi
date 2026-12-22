@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { TypeChecker, TypeNode } from 'typescript';
+import type { TypeNode } from 'typescript/ast';
+import type { Checker } from 'typescript/sync';
 import type {
     DecoratorHost,
     DecoratorSource,
@@ -19,7 +20,7 @@ export type ApplyHandlersOptions = {
     host: DecoratorHost;
     resolveTypeNode: (node: TypeNode) => Type;
     parameterType?: () => Type | undefined;
-    typeChecker?: TypeChecker;
+    typeChecker?: Checker;
     /**
      * Optional reporter for decorator sources that no handler matched.
      * The orchestrator builds a {@link DecoratorSource} for every decorator

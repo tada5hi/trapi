@@ -5,12 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Node } from 'typescript';
-import {
-    SyntaxKind,
-    canHaveModifiers,
-    getModifiers,
-} from 'typescript';
+import type { Node } from 'typescript/ast';
+import { SyntaxKind, canHaveModifiers } from 'typescript/ast';
 import { isPublicMember } from '../../node-utils';
 
 export class ResolverBase {
@@ -23,7 +19,7 @@ export class ResolverBase {
             return false;
         }
 
-        const modifiers = getModifiers(node);
+        const modifiers = node.getModifiers();
 
         return modifiers && modifiers.some((modifier) => modifier.kind === SyntaxKind.StaticKeyword);
     }
@@ -34,7 +30,7 @@ export class ResolverBase {
             return false;
         }
 
-        const modifiers = getModifiers(node);
+        const modifiers = node.getModifiers();
 
         if (!modifiers) {
             return false;

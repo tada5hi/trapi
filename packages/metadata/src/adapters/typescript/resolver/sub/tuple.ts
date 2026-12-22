@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isArrayTypeNode, isNamedTupleMember, isTupleTypeNode } from 'typescript';
-import type { TypeNode } from 'typescript';
+import { isArrayTypeNode, isNamedTupleMember, isTupleTypeNode } from 'typescript/ast';
+import type { TypeNode } from 'typescript/ast';
 import { TypeName } from '@trapi/core';
 import type { TupleType, Type } from '@trapi/core';
 import type { SubResolverContext } from '../types';

@@ -6,8 +6,8 @@
  */
 
 import { isObject } from 'smob';
-import { displayPartsToString, isIdentifier } from 'typescript';
-import type { ParameterDeclaration } from 'typescript';
+import { isIdentifier } from 'typescript/ast';
+import type { ParameterDeclaration } from 'typescript/ast';
 import {
     CollectionFormat,
     ParamKind,
@@ -40,6 +40,7 @@ import { getInitializerValue } from '../../../adapters/typescript/initializer';
 import { getDeclarationValidators } from '../../../adapters/typescript/validator';
 import {
     JSDocTagName,
+    getDeclarationDescription,
     getJSDocTags,
     hasJSDocTag,
     transformJSDocComment,
@@ -389,17 +390,7 @@ export class ParameterGenerator implements IParameterGenerator {
     }
 
     private getDescription(): string {
-        const symbol = this.current.typeChecker.getSymbolAtLocation(this.parameter.name);
-
-        if (symbol) {
-            const comments = symbol.getDocumentationComment(this.current.typeChecker);
-
-            if (comments.length > 0) {
-                return displayPartsToString(comments);
-            }
-        }
-
-        return '';
+        return getDeclarationDescription(this.parameter, this.current.typeChecker) ?? '';
     }
 
     private getJsDocExamples(parameterName: string): {
@@ -409,8 +400,7 @@ export class ParameterGenerator implements IParameterGenerator {
         const exampleLabels: Array<string | undefined> = [];
         const tags = getJSDocTags(this.parameter.parent, (tag) => {
             const comment = transformJSDocComment(tag.comment);
-            const isExample = (tag.tagName.text === JSDocTagName.EXAMPLE ||
-                    tag.tagName.escapedText === JSDocTagName.EXAMPLE) &&
+            const isExample = tag.tagName.text === JSDocTagName.EXAMPLE &&
                 !!comment && comment.startsWith(parameterName);
 
             if (isExample && comment) {

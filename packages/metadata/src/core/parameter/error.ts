@@ -4,8 +4,8 @@
  * For the full copyright and license information,
  * view the LICENSE file that was distributed with this source code.
  */
-import { isClassDeclaration, isMethodDeclaration } from 'typescript';
-import type { Node } from 'typescript';
+import { isClassDeclaration, isMethodDeclaration } from 'typescript/ast';
+import type { Node } from 'typescript/ast';
 import type { BaseType } from '../resolver/types';
 import { ParameterErrorCode } from './constants';
 import { MetadataError } from '../error/base';

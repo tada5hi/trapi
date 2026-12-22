@@ -61,10 +61,13 @@
         "smob": "^1.6.2"
     },
     "peerDependencies": {
-        "typescript": ">=5.0.0"
+        "typescript": ">=7.1.2"
     },
     "publishConfig": {
         "access": "public"
+    },
+    "engines": {
+        "node": ">=24.0.0"
     },
     "gitHead": "779e4c4379373450030bc4cd0d69e274de174783"
 }

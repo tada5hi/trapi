@@ -9,18 +9,17 @@ import type {
     ClassDeclaration,
     EnumDeclaration,
     EnumMember,
+    HeritageClauseElement,
     InterfaceDeclaration,
     Node,
     ParameterDeclaration,
     PropertyDeclaration,
-    PropertySignature,
+    PropertySignatureDeclaration,
     SyntaxKind,
-    Symbol as TsSymbol,
-    Type as TsType,
     TypeAliasDeclaration,
-    TypeChecker,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
+import type { Checker, Symbol as TsSymbol, Type as TsType } from 'typescript/sync';
 import type {
     Extension,
     ReferenceType,
@@ -42,7 +41,7 @@ export type OverrideToken = {
 
 export type UsableDeclaration = InterfaceDeclaration |
 ClassDeclaration |
-PropertySignature |
+PropertySignatureDeclaration |
 TypeAliasDeclaration |
 EnumMember;
 
@@ -50,7 +49,7 @@ EnumMember;
  * What stands in for a type at the place it is used: the written type node,
  * or the type of the checker where nothing was written.
  */
-export type Referencer = TypeNode | TsType;
+export type Referencer = TypeNode | HeritageClauseElement | TsType;
 
 /**
  * The type arguments in scope, by type parameter name.
@@ -73,6 +72,11 @@ export type BoundCheckerType = {
      * checker knows it: `Partial<User>` for `Partial<T>`.
      */
     readonly instance?: TsType,
+    /**
+     * The declaration the type argument is written in, see
+     * `CheckerTypeOptions.writtenIn`.
+     */
+    readonly writtenIn?: Node,
 };
 
 /**
@@ -84,7 +88,7 @@ export type TypeNodeResolverContextEntry = TypeNode | BoundCheckerType;
 /**
  * The declaration of a property of a model.
  */
-export type PropertyNode = PropertySignature | PropertyDeclaration | ParameterDeclaration;
+export type PropertyNode = PropertySignatureDeclaration | PropertyDeclaration | ParameterDeclaration;
 
 export type CheckerTypeOptions = {
     /**
@@ -108,6 +112,12 @@ export type CheckerTypeOptions = {
      * base type declares are properties of it, unless it overrides them.
      */
     derivedInstance?: TsType,
+    /**
+     * The declaration the type is written in, where it is not the node that
+     * declares the value: a type argument that is read at a property of the
+     * generic type (`value: T`). It has the order of the members of a union.
+     */
+    writtenIn?: Node,
 };
 
 /**
@@ -165,7 +175,7 @@ export type Instantiations = {
 };
 
 export type SubResolverContext = {
-    readonly typeChecker: TypeChecker;
+    readonly typeChecker: Checker;
     readonly current: IResolverContext & IReferenceTypeRegistry;
     readonly parentNode?: Node;
     readonly context: TypeNodeResolverContext;
@@ -176,6 +186,10 @@ export type SubResolverContext = {
      */
     readonly instance?: TsType;
     readonly expanding: ExpansionGuard;
+    /**
+     * The declaration the type that is being resolved is written in.
+     */
+    readonly writtenIn?: Node;
 
     resolveType(
         typeNode: TypeNode,
@@ -218,14 +232,14 @@ export type SubResolverContext = {
      * Whether a property of a type literal is left out, because the type
      * that extends the literal overrides it.
      */
-    isOverridden(property: PropertySignature): boolean;
+    isOverridden(property: PropertySignatureDeclaration): boolean;
 
     resolveNumberType(parentNode?: Node): Type;
 
     resolveDateType(parentNode?: Node): Type;
 
     propertyFromSignature(
-        sig: PropertySignature,
+        sig: PropertySignatureDeclaration,
         overrideToken?: OverrideToken,
     ): ResolverProperty;
 

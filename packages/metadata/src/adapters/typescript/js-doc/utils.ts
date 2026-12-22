@@ -5,9 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isObject } from 'smob';
-import type { JSDocComment, NodeArray } from 'typescript';
+import { isJSDocText } from 'typescript/ast';
+import type { JSDocComment, NodeArray } from 'typescript/ast';
 
+/**
+ * The text of a comment up to its first link.
+ */
 export function transformJSDocComment(
     input?: string | NodeArray<JSDocComment>,
 ) : string | undefined {
@@ -15,22 +18,25 @@ export function transformJSDocComment(
         return input;
     }
 
-    if (!input || input.length === 0) {
+    const comment = input?.[0];
+
+    if (!comment) {
         return undefined;
     }
 
-    const comment = input[0];
+    // The parser leaves the whitespace at the end of a comment in place.
+    return input.length === 1 ? comment.text.trimEnd() : comment.text;
+}
 
-    if (typeof comment === 'string') {
-        return comment;
+/**
+ * The text of a comment that is nothing but text. One with a link has none.
+ */
+export function getPlainJSDocComment(
+    input?: string | NodeArray<JSDocComment>,
+) : string | undefined {
+    if (typeof input === 'string') {
+        return input;
     }
 
-    if (
-        isObject(comment) &&
-        typeof comment.text === 'string'
-    ) {
-        return comment.text;
-    }
-
-    return undefined;
+    return input?.length === 1 && isJSDocText(input[0]!) ? transformJSDocComment(input) : undefined;
 }

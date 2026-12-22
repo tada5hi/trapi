@@ -1,0 +1,7 @@
+{
+    "compilerOptions": {
+        "target": "nope",
+        "unknownOption": true
+    },
+    "include": ["no-such-directory"]
+}

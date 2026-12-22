@@ -2,7 +2,7 @@
     "extends": "../../tsconfig.json",
     "compilerOptions": {
         "paths": {
-            "@trapi/core": ["./packages/core/src"]
+            "@trapi/core": ["../core/src"]
         }
     }
 }

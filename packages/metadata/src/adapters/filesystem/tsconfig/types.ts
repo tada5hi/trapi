@@ -5,16 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { CompilerOptions } from 'typescript';
-
-export type TsconfigLoadContext = {
-    cwd?: string,
-    name?: string
-};
-
-export type TsCompilerOptions = CompilerOptions;
+/**
+ * Compiler options as written in a tsconfig.json (`target: 'ES2022'`, not the enum value).
+ */
+export type TsCompilerOptions = Record<string, unknown>;
 
 export type TsConfig = {
     compilerOptions?: TsCompilerOptions,
-    [key: string]: any
+    [key: string]: unknown
 };

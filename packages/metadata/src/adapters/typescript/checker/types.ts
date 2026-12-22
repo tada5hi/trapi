@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Type as TsType } from 'typescript';
+import type { Type as TsType } from 'typescript/sync';
 
 export type TupleElement = {
     type: TsType,

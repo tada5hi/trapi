@@ -5,26 +5,25 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
+import {
+    afterAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-    ScriptTarget,
-    createProgram,
-    createSourceFile,
-    isCallExpression,
-    isExpressionStatement,
-} from 'typescript';
-import type { CallExpression, Expression, ExpressionStatement } from 'typescript';
+import { isCallExpression, isExpressionStatement } from 'typescript/ast';
+import type { CallExpression, Expression, ExpressionStatement } from 'typescript/ast';
 import { buildDecoratorArgument } from '../../../src/adapters/decorator/typescript/utils';
+import { createTestCompiler } from '../../helpers/compiler';
+
+const compiler = createTestCompiler();
+
+afterAll(() => compiler.dispose());
 
 function parseFirstArgument(decoratorCallSource: string): Expression {
-    const sf = createSourceFile(
-        'sample.ts',
-        decoratorCallSource,
-        ScriptTarget.Latest,
-        true,
-    );
+    const sf = compiler.parse(decoratorCallSource);
     const stmt = sf.statements[0] as ExpressionStatement;
     const call = stmt.expression as CallExpression;
 
@@ -95,8 +94,8 @@ describe('buildDecoratorArgument', () => {
 
 describe('buildDecoratorArgument with a type checker', () => {
     const file = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../data/numeric-constants/usage.ts');
-    const program = createProgram([file], {});
-    const checker = program.getTypeChecker();
+    const program = compiler.api.createProgram([file], {});
+    const { checker } = program.getProject();
     const calls = program.getSourceFile(file)!.statements
         .filter(isExpressionStatement)
         .map((statement) => statement.expression)

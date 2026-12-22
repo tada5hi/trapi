@@ -6,18 +6,17 @@
  */
 
 import {
-    canHaveDecorators,
-    getDecorators,
     isCallExpression,
     isIdentifier,
     isJSDocParameterTag,
     isJSDocPropertyTag,
     isJSDocReturnTag,
     isJSDocThisTag,
+    isJSDocTypeExpression,
     isJSDocTypeTag,
     isPropertyAccessExpression,
     isQualifiedName,
-} from 'typescript';
+} from 'typescript/ast';
 import type {
     Decorator,
     EntityName,
@@ -25,8 +24,9 @@ import type {
     JSDocTag,
     Node,
     TypeNode,
-} from 'typescript';
+} from 'typescript/ast';
 import { getJSDocTags } from '../../typescript/js-doc';
+import { getDecorators } from '../../typescript/node-utils';
 import { transformJSDocComment } from '../../typescript/js-doc/utils';
 import type {
     DecoratorArgument,
@@ -45,15 +45,7 @@ export function buildDecoratorSources(
     node: Node,
     options: DecoratorSourceBuilderOptions,
 ): DecoratorSource[] {
-    if (!canHaveDecorators(node)) {
-        return [];
-    }
-
     const decorators = getDecorators(node);
-
-    if (!decorators || decorators.length === 0) {
-        return [];
-    }
 
     const output: DecoratorSource[] = [];
 
@@ -164,13 +156,13 @@ function buildJsDocSource(
             parameterName = readEntityName(tag.name);
         }
 
-        typeNode = tag.typeExpression?.type;
+        typeNode = readTypeExpression(tag.typeExpression);
     } else if (
         isJSDocReturnTag(tag) ||
         isJSDocTypeTag(tag) ||
         isJSDocThisTag(tag)
     ) {
-        typeNode = tag.typeExpression?.type;
+        typeNode = readTypeExpression(tag.typeExpression);
     }
 
     const source: JsDocSource = {
@@ -194,6 +186,13 @@ function buildJsDocSource(
     }
 
     return source;
+}
+
+/**
+ * The type in the braces of a tag: `string` of `{string}`.
+ */
+function readTypeExpression(node: Node | undefined): TypeNode | undefined {
+    return node && isJSDocTypeExpression(node) ? node.type : undefined;
 }
 
 function readEntityName(name: EntityName): string | undefined {

@@ -6,10 +6,7 @@
  */
 
 import {
-    IndexKind,
-    SymbolFlags,
     SyntaxKind,
-    forEachChild,
     isArrayTypeNode,
     isConditionalTypeNode,
     isConstructorDeclaration,
@@ -23,11 +20,11 @@ import {
     isIntersectionTypeNode,
     isMappedTypeNode,
     isMethodDeclaration,
-    isMethodSignature,
+    isMethodSignatureDeclaration,
     isNamedTupleMember,
     isOptionalTypeNode,
     isParenthesizedTypeNode,
-    isPropertySignature,
+    isPropertySignatureDeclaration,
     isRestTypeNode,
     isStringLiteral,
     isTupleTypeNode,
@@ -36,7 +33,8 @@ import {
     isTypeOperatorNode,
     isTypeReferenceNode,
     isUnionTypeNode,
-} from 'typescript';
+} from 'typescript/ast';
+import { IndexKind, SymbolFlags } from 'typescript/sync';
 import type {
     ClassDeclaration,
     ClassElement,
@@ -46,6 +44,7 @@ import type {
     EnumDeclaration,
     EnumMember,
     ExpressionWithTypeArguments,
+    HeritageClauseElement,
     Identifier,
     IndexSignatureDeclaration,
     InterfaceDeclaration,
@@ -53,16 +52,14 @@ import type {
     Node,
     ParameterDeclaration,
     PropertyDeclaration,
-    PropertySignature,
-    Symbol as TsSymbol,
-    Type as TsType,
+    PropertySignatureDeclaration,
     TypeAliasDeclaration,
     TypeElement,
     TypeNode,
     TypeOperatorNode,
     TypeReferenceNode,
-    TypeReferenceType,
-} from 'typescript';
+} from 'typescript/ast';
+import type { Symbol as TsSymbol, Type as TsType } from 'typescript/sync';
 import {
     TypeName,
     UtilityTypeName,
@@ -84,6 +81,7 @@ import type {
 } from '@trapi/core';
 import { hasDecoratorNamed } from '../../decorator';
 import {
+    COMPILER_FILE_PATTERN,
     displayType,
     getAliasSymbol,
     getAliasTypeArguments,
@@ -109,6 +107,7 @@ import {
 } from '../js-doc';
 import { getDeclarationValidators } from '../validator';
 import { getInitializerValue } from '../initializer';
+import { canBeNamed, hasQuestionToken } from '../node-utils';
 import { ResolverDepthError } from '../../../core/error/resolver-depth';
 import { ResolverUnsupportedError } from '../../../core/error/resolver-unsupported';
 import { ResolverDeclarationError } from '../../../core/error/resolver-declaration';
@@ -147,6 +146,7 @@ import type {
     UsableDeclaration,
 } from './types';
 import { getNodeDescription } from './utils';
+import { displayAsWritten } from './written-union';
 
 export class TypeNodeResolver extends ResolverBase {
     private static readonly MAX_DEPTH = 50;
@@ -172,6 +172,8 @@ export class TypeNodeResolver extends ResolverBase {
     private readonly instance : TsType | undefined;
 
     private readonly derivedInstance : TsType | undefined;
+
+    private readonly writtenIn : Node | undefined;
 
     private expanding : ExpansionGuard;
 
@@ -216,6 +218,8 @@ export class TypeNodeResolver extends ResolverBase {
         this.expandAlias = options?.expandAlias ?? false;
         this.instance = options?.instance;
         this.derivedInstance = options?.derivedInstance;
+        // The type of a method or a parameter is written in that.
+        this.writtenIn = options?.writtenIn ?? parentNode ?? this.typeNode?.parent;
         this.expanding = expanding ?? TypeNodeResolver.createExpansionGuard();
         this.current = current;
         this.parentNode = parentNode;
@@ -313,6 +317,7 @@ export class TypeNodeResolver extends ResolverBase {
             referencer: this.referencer,
             instance: this.instance,
             expanding: this.expanding,
+            writtenIn: this.writtenIn,
             resolveType: (typeNode, parentNode, context, referencer) => (
                 this.resolveNestedType(typeNode, parentNode, context, referencer, this.getPartOptions(typeNode))
             ),
@@ -322,6 +327,9 @@ export class TypeNodeResolver extends ResolverBase {
                     // A part of a type that is its own instance is its own
                     // instance as well.
                     instance: options?.instance ?? (this.type && this.instance === this.type ? type : undefined),
+                    // A part is written where the type is, a property is a
+                    // declaration of its own.
+                    writtenIn: parentNode === this.parentNode ? this.writtenIn : parentNode,
                 })
             ),
             resolveContextEntry: (entry) => this.resolveContextEntry(entry),
@@ -396,7 +404,10 @@ export class TypeNodeResolver extends ResolverBase {
     private resolveContextEntry(entry: TypeNodeResolverContextEntry): Type {
         if (!('kind' in entry)) {
             // In the scope it was passed in, not in this one.
-            return this.resolveNestedCheckerType(entry.type, this.parentNode, entry.context, { instance: entry.instance ?? this.instance });
+            return this.resolveNestedCheckerType(entry.type, this.parentNode, entry.context, {
+                instance: entry.instance ?? this.instance,
+                writtenIn: entry.writtenIn,
+            });
         }
 
         // A written type argument is resolved in this scope. If it names the
@@ -561,11 +572,11 @@ export class TypeNodeResolver extends ResolverBase {
                 );
             }
 
-            const instance = this.getInstance();
+            const getInstance = this.getInstanceGetter();
             const referenceType = this.getReferenceType(
                 typeReference,
-                instance ?? this.derivedInstance,
-                !instance && !!this.derivedInstance,
+                getInstance ?? (() => this.derivedInstance),
+                !getInstance && !!this.derivedInstance,
             );
 
             this.registerReferenceType(referenceType);
@@ -625,7 +636,7 @@ export class TypeNodeResolver extends ResolverBase {
             isTypeReferenceNode(child) &&
             isIdentifier(child.typeName) &&
             child.typeName.text in this.context
-        ) || !!forEachChild(child, (grandChild) => mentions(grandChild) || undefined);
+        ) || !!child.forEachChild((grandChild) => mentions(grandChild) || undefined);
 
         return mentions(node);
     }
@@ -636,7 +647,7 @@ export class TypeNodeResolver extends ResolverBase {
      * method). A type parameter the type declares itself (`K` of a mapped
      * type) is none of them.
      */
-    private isOwnInstance(node: TypeNode): boolean {
+    private isOwnInstance(node: Node): boolean {
         return !this.mentionsTypeParameter(node) && !this.mentionsOuterTypeParameter(node);
     }
 
@@ -658,7 +669,7 @@ export class TypeNodeResolver extends ResolverBase {
             isTypeReferenceNode(child) &&
             isIdentifier(child.typeName) &&
             isOuter(child.typeName)
-        ) || !!forEachChild(child, (grandChild) => mentions(grandChild) || undefined);
+        ) || !!child.forEachChild((grandChild) => mentions(grandChild) || undefined);
 
         return mentions(node);
     }
@@ -668,15 +679,20 @@ export class TypeNodeResolver extends ResolverBase {
     // ------------------------------------------------------------------------
 
     /**
-     * The instance of the type node that is being resolved. A type node that
-     * names no type parameter is its own instance.
+     * A getter for the instance of the type node that is being resolved, if
+     * it has one. A type node that names no type parameter is its own
+     * instance, which the checker is only asked for if it is needed.
      */
-    private getInstance(): TsType | undefined {
-        if (this.instance || !this.typeNode || !this.isOwnInstance(this.typeNode)) {
-            return this.instance;
+    private getInstanceGetter(): (() => TsType) | undefined {
+        const { instance, typeNode } = this;
+
+        if (instance) {
+            return () => instance;
         }
 
-        return this.current.typeChecker.getTypeFromTypeNode(this.typeNode);
+        return typeNode && this.isOwnInstance(typeNode) ?
+            () => this.current.typeChecker.getTypeFromTypeNode(typeNode) :
+            undefined;
     }
 
     /**
@@ -732,7 +748,7 @@ export class TypeNodeResolver extends ResolverBase {
                 return undefined;
             }
 
-            if (isPropertySignature(member)) {
+            if (isPropertySignatureDeclaration(member)) {
                 return this.getPropertyInstance(member, container);
             }
 
@@ -833,7 +849,7 @@ export class TypeNodeResolver extends ResolverBase {
      * its own instance.
      */
     private getPropertyInstance(
-        property: PropertySignature | PropertyDeclaration | ParameterDeclaration,
+        property: PropertySignatureDeclaration | PropertyDeclaration | ParameterDeclaration,
         container: TsType | undefined,
     ): TsType | undefined {
         if (
@@ -855,7 +871,7 @@ export class TypeNodeResolver extends ResolverBase {
         const type = this.current.typeChecker.getTypeOfSymbol(symbol);
 
         // The type of an optional property includes `undefined`.
-        return property.type ? this.findInstance(property.type, type, !property.questionToken) : type;
+        return property.type ? this.findInstance(property.type, type, !hasQuestionToken(property)) : type;
     }
 
     private static isReadonlyTypeNode(typeNode: TypeNode): typeNode is TypeOperatorNode {
@@ -872,7 +888,7 @@ export class TypeNodeResolver extends ResolverBase {
     ): TsType | undefined {
         const index = container && this.current.typeChecker.getIndexInfoOfType(container, IndexKind.String);
 
-        return index && index.declaration === declaration ? index.type : undefined;
+        return index && index.declaration?.resolve() === declaration ? index.valueType : undefined;
     }
 
     /**
@@ -946,6 +962,7 @@ export class TypeNodeResolver extends ResolverBase {
                 expandAlias: true,
                 instance: isInstance ? type : this.instance,
                 derivedInstance: isInstance ? undefined : this.derivedInstance,
+                writtenIn: this.writtenIn,
             },
         );
     }
@@ -1002,11 +1019,15 @@ export class TypeNodeResolver extends ResolverBase {
 
     /**
      * @param node The reference.
-     * @param instance The instance of the reference, or (`inherited`) of a
+     * @param getInstance The instance of the reference, or (`inherited`) of a
      * type that extends it.
      * @param inherited The reference is a base type of what the instance is of.
      */
-    private getReferenceType(node: TypeReferenceType, instance?: TsType, inherited = false): ReferenceType {
+    private getReferenceType(
+        node: HeritageClauseElement,
+        getInstance: () => TsType | undefined,
+        inherited = false,
+    ): ReferenceType {
         let type: EntityName;
 
         if (isTypeReferenceNode(node)) {
@@ -1027,7 +1048,7 @@ export class TypeNodeResolver extends ResolverBase {
             () => this.getModelTypeDeclarations(type),
             node,
             node,
-            instance,
+            getInstance,
             inherited,
         );
     }
@@ -1055,7 +1076,7 @@ export class TypeNodeResolver extends ResolverBase {
         let name: string;
 
         if (isEnumMember(declaration)) {
-            name = `${getNamespacePrefix(declaration)}${declaration.parent.name.text}.${typeName}`;
+            name = `${getNamespacePrefix(declaration)}${(declaration.parent as EnumDeclaration).name.text}.${typeName}`;
         } else if (typeArguments.length > 0) {
             // An argument may name a type parameter in scope.
             const argumentNames = typeArguments.map((argument) => this.checkerTypeText(argument, this.context));
@@ -1066,7 +1087,7 @@ export class TypeNodeResolver extends ResolverBase {
             // scope, without being one, can make every level of a type
             // another instantiation. Its text is then not the checker's.
             const isBuilt = typeArguments.some((argument, index) => !isTypeParameter(argument) &&
-                argumentNames[index] !== displayType(this.current.typeChecker, argument));
+                argumentNames[index] !== this.displayType(argument));
 
             if (isBuilt && this.isGrowingInstantiation(target, name)) {
                 throw new ResolverUnsupportedError(
@@ -1101,7 +1122,7 @@ export class TypeNodeResolver extends ResolverBase {
             () => this.getModelTypeDeclarationsOfSymbol(target, typeName),
             type,
             undefined,
-            instance ?? derivedInstance,
+            () => instance ?? derivedInstance,
             !instance && !!derivedInstance,
         );
     }
@@ -1109,22 +1130,24 @@ export class TypeNodeResolver extends ResolverBase {
     /**
      * @param name The reference name: the declaration with its type arguments.
      * @param symbol The declaration, whatever its type arguments.
-     * @param instance The instance of the reference, or (`inherited`) of a
-     * type that extends it: its properties are those of the reference.
+     * @param getInstance The instance of the reference, or (`inherited`) of a
+     * type that extends it: its properties are those of the reference. A
+     * reference that is built already does not need it.
      */
     private buildReferenceType(
         name: string,
         symbol: TsSymbol | undefined,
         getDeclarations: () => UsableDeclaration[],
-        referencer: TypeReferenceType | TsType,
-        node?: TypeReferenceType,
-        instance?: TsType,
+        referencer: HeritageClauseElement | TsType,
+        node: HeritageClauseElement | undefined,
+        getInstance: () => TsType | undefined,
         inherited = false,
     ): ReferenceType {
         // A base type without the properties the type that extends it
         // overrides is not the type its name stands for: it is only read for
         // its other properties, never cached or registered.
-        const isPartial = inherited && !!instance && this.hasOverriddenProperty(referencer, instance);
+        const derived = inherited ? getInstance() : undefined;
+        const isPartial = !!derived && this.hasOverriddenProperty(referencer, derived);
 
         try {
             if (!isPartial) {
@@ -1157,6 +1180,7 @@ export class TypeNodeResolver extends ResolverBase {
             this.expanding = TypeNodeResolver.createExpansionGuard(outerExpanding.instantiations);
 
             try {
+                const instance = getInstance();
                 const refName = TypeNodeResolver.getRefTypeName(name);
                 const declarations = getDeclarations();
                 const referenceTypes: ReferenceType[] = [];
@@ -1225,7 +1249,7 @@ export class TypeNodeResolver extends ResolverBase {
      * Whether a type that extends another overrides a property of it, or of
      * one of its base types, that can not be resolved without its instance.
      */
-    private hasOverriddenProperty(base: TypeReferenceType | TsType, derived: TsType): boolean {
+    private hasOverriddenProperty(base: HeritageClauseElement | TsType, derived: TsType): boolean {
         return getReferencerType(this.current.typeChecker, base)
             .getProperties()
             .some((property) => getSymbolDeclarations(property)
@@ -1240,15 +1264,17 @@ export class TypeNodeResolver extends ResolverBase {
      * base type is only known by its properties in the derived type.
      */
     private isOverridden(property: PropertyNode, derived: TsType): boolean {
-        if (!property.type || !(isIdentifier(property.name) || isStringLiteral(property.name))) {
+        if (
+            !property.type ||
+            !(isIdentifier(property.name) || isStringLiteral(property.name)) ||
+            !this.dependsOnInstance(property.type)
+        ) {
             return false;
         }
 
         const symbol = this.current.typeChecker.getPropertyOfType(derived, property.name.text);
 
-        return !!symbol &&
-            !getSymbolDeclarations(symbol).includes(property) &&
-            this.dependsOnInstance(property.type);
+        return !!symbol && !getSymbolDeclarations(symbol).includes(property);
     }
 
     private dependsOnInstance(node: Node): boolean {
@@ -1259,8 +1285,9 @@ export class TypeNodeResolver extends ResolverBase {
                 isMappedTypeNode(node) ||
                 (isTypeOperatorNode(node) && !TypeNodeResolver.isReadonlyTypeNode(node));
 
-        return this.mentionsOuterTypeParameter(node) &&
-            (isApplied || !!forEachChild(node, (child) => this.dependsOnInstance(child) || undefined));
+        // Most types are told by their syntax, without a question to the checker.
+        return (isApplied || !!node.forEachChild((child) => this.dependsOnInstance(child) || undefined)) &&
+            this.mentionsOuterTypeParameter(node);
     }
 
     private getInstantiations(symbol: TsSymbol): Instantiations {
@@ -1331,7 +1358,7 @@ export class TypeNodeResolver extends ResolverBase {
                 this.hasBuiltTypeArgument(innerRef);
 
             if (!skipReferenceType) {
-                const referenceType = this.getReferenceType(innerRef, instance, inherited);
+                const referenceType = this.getReferenceType(innerRef, () => instance, inherited);
 
                 if (referenceType.refName === refName) {
                     return referenceType;
@@ -1379,14 +1406,13 @@ export class TypeNodeResolver extends ResolverBase {
             throw new ResolverUnsupportedError('Can\'t get Symbol from anonymous class', modelType);
         }
 
-        const type = this.current.typeChecker.getTypeAtLocation(modelType.name);
-        const toJSON = getSymbolDeclaration(this.current.typeChecker.getPropertyOfType(type, 'toJSON'));
+        const toJSON = this.getToJSONDeclaration(modelType, modelType.name);
 
         if (
             toJSON &&
             (
                 isMethodDeclaration(toJSON) ||
-                isMethodSignature(toJSON)
+                isMethodSignatureDeclaration(toJSON)
             )
         ) {
             let toJSONType: Type;
@@ -1431,6 +1457,28 @@ export class TypeNodeResolver extends ResolverBase {
         referenceType.properties = referenceType.properties.concat(properties);
 
         return referenceType;
+    }
+
+    /**
+     * The declaration of the `toJSON` member of a model, also of an inherited
+     * one or of one in another declaration of the model.
+     */
+    private getToJSONDeclaration(
+        modelType: InterfaceDeclaration | ClassDeclaration,
+        name: Identifier,
+    ): Declaration | undefined {
+        const { typeChecker } = this.current;
+
+        // Without another place to have it from, its own members tell.
+        const isPossible = !!modelType.heritageClauses?.length ||
+            modelType.members.some((member) => canBeNamed(member, 'toJSON')) ||
+            getSymbolDeclarations(typeChecker.getSymbolAtLocation(name)).length !== 1;
+
+        if (!isPossible) {
+            return undefined;
+        }
+
+        return getSymbolDeclaration(typeChecker.getPropertyOfType(typeChecker.getTypeAtLocation(name), 'toJSON'));
     }
 
     private static getRefTypeName(name: string): string {
@@ -1479,7 +1527,7 @@ export class TypeNodeResolver extends ResolverBase {
      * `Box<User>` is `User[]`.
      */
     private checkerTypeText(type: TsType, context: TypeNodeResolverContext): string {
-        const text = displayType(this.current.typeChecker, type);
+        const text = this.displayType(type);
         const names = Object.keys(context);
 
         if (names.length === 0) {
@@ -1495,6 +1543,17 @@ export class TypeNodeResolver extends ResolverBase {
                 part :
                 part.replace(pattern, (name) => this.contextEntryText(context[name]!))))
             .join('');
+    }
+
+    /**
+     * The text of a type of the checker. A union that is written where it is
+     * read from is named as it is written, like a reference to it.
+     */
+    private displayType(type: TsType): string {
+        const { typeChecker } = this.current;
+        const display = (part: TsType) => displayType(typeChecker, part);
+
+        return displayAsWritten(display(type), this.writtenIn, typeChecker, display);
     }
 
     private createCircularDependencyResolver(refName: string) {
@@ -1551,7 +1610,7 @@ export class TypeNodeResolver extends ResolverBase {
         if (!symbol && type.kind === SyntaxKind.QualifiedName) {
             const fullEnumSymbol = this.getSymbolAtLocation(type.left);
 
-            symbol = fullEnumSymbol.exports?.get(typeName as any);
+            symbol = fullEnumSymbol.getExports().get(typeName as any);
         }
 
         if (!symbol) {
@@ -1594,8 +1653,7 @@ export class TypeNodeResolver extends ResolverBase {
 
         if (modelTypes.length > 1) {
             // remove types that are from typescript e.g. 'Account'
-            modelTypes = modelTypes.filter((modelType) => !modelType.getSourceFile()
-                .fileName.replace(/\\/g, '/').toLowerCase().includes('node_modules/typescript'));
+            modelTypes = modelTypes.filter((modelType) => !COMPILER_FILE_PATTERN.test(modelType.getSourceFile().fileName));
 
             modelTypes = TypeNodeResolver.getDesignatedModels(modelTypes, typeName);
         }
@@ -1640,8 +1698,7 @@ export class TypeNodeResolver extends ResolverBase {
 
         if (modelTypes.length > 1) {
             // remove types that are from typescript e.g. 'Account'
-            modelTypes = modelTypes.filter((modelType) => !modelType.getSourceFile()
-                .fileName.replace(/\\/g, '/').toLowerCase().includes('node_modules/typescript'));
+            modelTypes = modelTypes.filter((modelType) => !COMPILER_FILE_PATTERN.test(modelType.getSourceFile().fileName));
 
             modelTypes = TypeNodeResolver.getDesignatedModels(modelTypes, typeName);
         }
@@ -1703,9 +1760,9 @@ export class TypeNodeResolver extends ResolverBase {
             return node.members
                 .filter(
                     (member) => !isIgnored(member) &&
-                    isPropertySignature(member),
+                    isPropertySignatureDeclaration(member),
                 ).map(
-                    (member) => this.propertyFromSignature(member as PropertySignature, overrideToken, instance),
+                    (member) => this.propertyFromSignature(member as PropertySignatureDeclaration, overrideToken, instance),
                 );
         }
 
@@ -1733,7 +1790,7 @@ export class TypeNodeResolver extends ResolverBase {
      * @param instance The instance of the type the property is declared in.
      */
     private propertyFromSignature(
-        propertySignature: PropertySignature,
+        propertySignature: PropertySignatureDeclaration,
         overrideToken?: OverrideToken,
         instance?: TsType,
     ) {
@@ -1743,7 +1800,7 @@ export class TypeNodeResolver extends ResolverBase {
             throw new ResolverUnsupportedError('No valid type found for property declaration.');
         }
 
-        let required = !propertySignature.questionToken;
+        let required = !hasQuestionToken(propertySignature);
 
         if (overrideToken && overrideToken.kind === SyntaxKind.MinusToken) {
             required = true;
@@ -1793,7 +1850,7 @@ export class TypeNodeResolver extends ResolverBase {
                 options,
             );
 
-        let required = !propertyDeclaration.questionToken && !propertyDeclaration.initializer;
+        let required = !hasQuestionToken(propertyDeclaration) && !propertyDeclaration.initializer;
 
         if (overrideToken && overrideToken.kind === SyntaxKind.MinusToken) {
             required = true;
@@ -1837,7 +1894,7 @@ export class TypeNodeResolver extends ResolverBase {
             }
 
             return this.resolveNestedType(
-                indexSignatureDeclaration.type,
+                indexSignatureDeclaration.type as TypeNode,
                 this.parentNode,
                 this.context,
                 undefined,
@@ -1877,8 +1934,8 @@ export class TypeNodeResolver extends ResolverBase {
                     resolvedType = contextual;
                 } else if (typeArg) {
                     resolvedType = typeArg;
-                } else if (typeParameter.default) {
-                    resolvedType = typeParameter.default;
+                } else if (typeParameter.defaultType) {
+                    resolvedType = typeParameter.defaultType;
                 } else {
                     throw new ResolverUnsupportedError(`Could not find a value for type parameter ${typeParameter.name.text}`, type);
                 }
@@ -1920,9 +1977,10 @@ export class TypeNodeResolver extends ResolverBase {
                     type: argument,
                     context: outer,
                     instance: instanceArguments?.[index],
+                    writtenIn: this.writtenIn,
                 };
-            } else if (typeParameter.default) {
-                bound[typeParameter.name.text] = typeParameter.default;
+            } else if (typeParameter.defaultType) {
+                bound[typeParameter.name.text] = typeParameter.defaultType;
             } else {
                 throw new ResolverUnsupportedError(
                     `Could not find a value for type parameter ${typeParameter.name.text}`,
@@ -1935,7 +1993,7 @@ export class TypeNodeResolver extends ResolverBase {
     }
 
     private getModelInheritedProperties(
-        modelTypeDeclaration: Exclude<UsableDeclaration, PropertySignature | TypeAliasDeclaration | EnumMember>,
+        modelTypeDeclaration: Exclude<UsableDeclaration, PropertySignatureDeclaration | TypeAliasDeclaration | EnumMember>,
         instance?: TsType,
     ): ResolverProperty[] {
         let properties: ResolverProperty[] = [];
@@ -1979,8 +2037,8 @@ export class TypeNodeResolver extends ResolverBase {
                     // instance. Of any other the inherited properties are
                     // properties of the derived instance.
                     referenceType = this.isOwnInstance(t) ?
-                        this.getReferenceType(t, this.current.typeChecker.getTypeAtLocation(t)) :
-                        this.getReferenceType(t, instance, true);
+                        this.getReferenceType(t, () => this.current.typeChecker.getTypeAtLocation(t)) :
+                        this.getReferenceType(t, () => instance, true);
                 }
 
                 if (isRefAliasType(referenceType)) {

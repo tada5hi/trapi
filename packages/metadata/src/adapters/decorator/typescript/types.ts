@@ -5,7 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { TypeChecker, TypeNode } from 'typescript';
+import type { TypeNode } from 'typescript/ast';
+import type { Checker } from 'typescript/sync';
 import type {
     DecoratorArgument,
     DecoratorHost,
@@ -18,7 +19,7 @@ export type DecoratorSourceBuilderOptions = {
     target: DecoratorTarget;
     host: DecoratorHost;
     resolveTypeNode: (node: TypeNode) => Type;
-    typeChecker?: TypeChecker;
+    typeChecker?: Checker;
 };
 
 export type JsDocSourceBuilderOptions = {

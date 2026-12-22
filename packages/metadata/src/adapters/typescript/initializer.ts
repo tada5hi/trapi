@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SyntaxKind, isImportSpecifier, isLiteralExpression } from 'typescript';
+import { SyntaxKind, isImportSpecifier, isLiteralExpression } from 'typescript/ast';
 import type {
     ArrayLiteralExpression,
     Declaration,
@@ -19,16 +19,20 @@ import type {
     ObjectLiteralExpression,
     PrefixUnaryExpression,
     StringLiteral,
-    Symbol as TsSymbol,
-    TypeChecker,
-} from 'typescript';
+} from 'typescript/ast';
+import type { Checker, Symbol as TsSymbol } from 'typescript/sync';
 import { MetadataError } from '../../core/error';
 import type { Type } from '@trapi/core';
-import { getSymbolDeclaration, getSymbolValueDeclaration } from './checker';
+import {
+    getSymbolDeclaration,
+    getSymbolValueDeclaration,
+    isNumberLiteralType,
+    isStringLiteralType,
+} from './checker';
 
 export function getInitializerValue(
     initializer?: Expression,
-    typeChecker?: TypeChecker,
+    typeChecker?: Checker,
     type?: Type,
 ) : unknown {
     if (!initializer) {
@@ -116,10 +120,8 @@ export function getInitializerValue(
             }
 
             const aliasedSymbol = typeChecker.getAliasedSymbol(importSymbol);
-            const declarations = aliasedSymbol.getDeclarations();
-            const declaration = declarations && declarations.length > 0 ? declarations[0] : undefined;
 
-            return getInitializerValue(extractInitializer(declaration), typeChecker);
+            return getInitializerValue(extractInitializer(getSymbolDeclaration(aliasedSymbol)), typeChecker);
         }
         default: {
             if (typeof initializer === 'undefined') {
@@ -148,7 +150,7 @@ export function getInitializerValue(
             // and those two the walk does resolve.
             const literalType = typeChecker.getTypeAtLocation(initializer);
 
-            if (literalType.isStringLiteral() || literalType.isNumberLiteral()) {
+            if (isStringLiteralType(literalType) || isNumberLiteralType(literalType)) {
                 return literalType.value;
             }
 

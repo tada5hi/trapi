@@ -6,5 +6,6 @@
  */
 
 export * from './constants';
+export * from './description';
 export * from './module';
 export * from './utils';

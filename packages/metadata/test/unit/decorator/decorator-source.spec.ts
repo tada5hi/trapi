@@ -5,21 +5,26 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { describe, expect, it } from 'vitest';
-import { ScriptTarget, createSourceFile, isClassDeclaration } from 'typescript';
-import type { ClassDeclaration, MethodDeclaration, SourceFile } from 'typescript';
+import {
+    afterAll,
+    describe,
+    expect,
+    it,
+} from 'vitest';
+import { isClassDeclaration } from 'typescript/ast';
+import type { ClassDeclaration, MethodDeclaration, SourceFile } from 'typescript/ast';
 import type { Type } from '@trapi/core';
 import {
     buildDecoratorSources,
 } from '../../../src/adapters/decorator/typescript/module';
+import { createTestCompiler } from '../../helpers/compiler';
+
+const compiler = createTestCompiler();
+
+afterAll(() => compiler.dispose());
 
 function compileSource(source: string): SourceFile {
-    return createSourceFile(
-        'sample.ts',
-        source,
-        ScriptTarget.Latest,
-        true,
-    );
+    return compiler.parse(source);
 }
 
 function findClass(sf: SourceFile, name: string): ClassDeclaration {

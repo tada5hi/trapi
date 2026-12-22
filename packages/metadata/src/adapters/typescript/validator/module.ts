@@ -8,9 +8,9 @@
 import type {
     ParameterDeclaration,
     PropertyDeclaration,
-    PropertySignature,
+    PropertySignatureDeclaration,
     TypeAliasDeclaration,
-} from 'typescript';
+} from 'typescript/ast';
 import type { Validator } from '@trapi/core';
 import { ValidatorName } from '@trapi/core';
 import { ValidatorError } from '../../../core/error/validator';
@@ -18,7 +18,7 @@ import { getJSDocTags, transformJSDocComment } from '../js-doc';
 import { ValidatorErrorCode } from '../../../core/error/validator-codes';
 
 export function getDeclarationValidators(
-    declaration: PropertyDeclaration | TypeAliasDeclaration | PropertySignature | ParameterDeclaration,
+    declaration: PropertyDeclaration | TypeAliasDeclaration | PropertySignatureDeclaration | ParameterDeclaration,
     name?: string,
 ): Record<string, Validator> {
     if (!declaration.parent) {

@@ -5,8 +5,8 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { Node, TypeNode } from 'typescript';
-import { SyntaxKind } from 'typescript';
+import type { Node, TypeNode } from 'typescript/ast';
+import { SyntaxKind } from 'typescript/ast';
 import {
     NumericKind,
     TypeName,

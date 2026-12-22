@@ -57,7 +57,7 @@
         "@trapi/core": "2.3.1",
         "flatted": "^3.6.1",
         "locter": "^4.4.0",
-        "minimatch": "^11.0.18",
+        "minimatch": "^11.0.19",
         "smob": "^1.6.2"
     },
     "peerDependencies": {

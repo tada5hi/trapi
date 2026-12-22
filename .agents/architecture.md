@@ -9,7 +9,7 @@ TypeScript Source Code → Metadata Extraction → OpenAPI Specification
      (decorators)         (@trapi/metadata)      (@trapi/swagger)
 ```
 
-1. **Decorator Analysis** — The metadata package uses the TypeScript compiler API to parse source files, identify decorated classes/methods/parameters, and extract decorator arguments.
+1. **Decorator Analysis** — The metadata package uses the [TypeScript compiler API](topics/typescript-api.md) to parse source files, identify decorated classes/methods/parameters, and extract decorator arguments.
 
 2. **Type Resolution** — The `adapters/typescript/resolver/` module walks TypeScript's type system to resolve interfaces, generics, unions, intersections, and utility types into a normalised type representation (`core/resolver/`). This is the most complex part of the codebase.
 
@@ -40,7 +40,7 @@ Both `@trapi/metadata` and `@trapi/swagger` are organised into three layers with
 
 The metadata generator modules in `@trapi/metadata`:
 
-- **`app/generate.ts`** — `generateMetadata()` public entry point; loads tsconfig, scans source files, instantiates the generator.
+- **`app/generate.ts`** — `generateMetadata()` public entry point; scans source files, starts the compiler process, resolves the compiler options, runs the generator and ends the process.
 - **`app/generator/metadata/`** — `MetadataGenerator` orchestrator; loads the v2 preset into a `Registry` and walks controllers.
 - **`app/generator/controller/`** — Extracts controller-level metadata (routes, tags, security, inherited methods from base classes).
 - **`app/generator/method/`** — Extracts method-level metadata (HTTP verb, path, responses, extensions).
@@ -48,6 +48,8 @@ The metadata generator modules in `@trapi/metadata`:
 - **`adapters/typescript/resolver/`** — `TypeNodeResolver` resolves TypeScript types to metadata type nodes using the compiler's type checker. Reads decorators directly from the AST (no v1 abstraction layer); marker-driven lookups (see "Decorator System" below) discover preset-renamed decorators.
 
 Each generator builds a draft via `applyDecoratorHandlers` + `applyJsDocHandlers` from the v2 orchestrator, then finalises the draft into `Controller`/`Method`/`Parameter`. The controller generator walks `heritageClauses` to include decorated methods from base classes, using the type checker to resolve import aliases. Inherited methods from generic base classes with unresolvable type parameters are skipped gracefully.
+
+**A tsconfig that is given has to be usable.** `resolveCompilerOptions` (`adapters/filesystem/tsconfig/`) resolves a path against `process.cwd()` and throws a `ConfigError` for a missing file (`TSCONFIG_NOT_FOUND`) or an error in the config (`TSCONFIG_INVALID`). The config parser accepts options that TypeScript 7 has removed, so those are read from the diagnostics of a program without root files. Only "no inputs" is ignored: the files come from the entry point. Inline `compilerOptions` use the tsconfig.json notation. Without `tsconfig` the options are empty.
 
 **`query` is an input marker, never an output.** A `query` draft means *the whole query bag*, which OpenAPI cannot express — so `ParameterGenerator.finalize` must never return `in: 'query'`. Object types decompose into one `queryProp` per property; every other supported shape (scalar, array, `refEnum`, union) already binds exactly one named key, so it is flipped to `queryProp` too. Both emitters rely on this: they build an operation's parameter list from `path`/`queryProp`/`header`/`formData`/`cookie` and drop `query` outright, so parameters must reach the emitters as a finalized supported kind. Handler-contributed parameters bypass `finalize`, so a preset that contributes `in: 'query'` is still dropped — contribute `queryProp`.
 
@@ -185,22 +187,7 @@ Examples:
 
 ## Caching
 
-The metadata package includes an optional cache layer keyed on a composite SHA-256 over **five contributors**:
+`@trapi/metadata` has an optional cache, keyed on a SHA-256 over `CACHE_SCHEMA_VERSION`, the source files, the compiler options, the resolved registry and the preset name. Contracts and file format: [caching](topics/caching.md).
 
-1. **`CACHE_SCHEMA_VERSION`** — manually bumped whenever the on-disk shape changes (`Controller`/`Method`/`Parameter`/resolver type nodes/cache wrapper).
-2. **Source files** — file path + full text of every non-ignored source file in the TypeScript program. Catches any edit including same-length identifier renames.
-3. **Compiler options** — stable JSON of `program.getCompilerOptions()`. Catches `tsconfig.json` changes (`target`, `strict`, `paths`, `jsx`, …).
-4. **Resolved registry** — handler `match` / `marker` / `replaces` / `apply.toString()` for every kind, plus each finalizer's `toString()`. Catches local preset edits, preset upgrades, `extends`-chain changes.
-5. **Preset name** — included verbatim for fast attribution.
-
-The five parts are null-separated and folded into one sha256 hex digest (`composeCacheKey`). On a hit, controller and type-resolution work is skipped; the source-file walk that feeds the source-files hash still runs (it has to, to compute the key). Preset loading also runs on every call (even before the cache check) so its registry can contribute to the key — intentional, one `require` of cost.
-
-**On-disk format.** Files live at `<directoryPath>/.trapi-metadata-<cacheKey>.json` (default `directoryPath`: `os.tmpdir()`). Each file embeds both `cacheKey` and `schemaVersion`; the reader cross-checks both, so collisions or schema drift fail closed.
-
-**Atomicity.** Writes go to `<file>.<pid>.<rand>.tmp` and `rename` into place — concurrent generators see either the previous file or the new one, never a half-written truncation.
-
-**Eviction.** `maxAgeMs` (default 7 days) is the only knob. After every successful save, files older than the cutoff are pruned opportunistically. Setting `maxAgeMs: 0` disables eviction.
-
-**Bypass.** `strict` mode and `onUnmatchedDecorator` callbacks bypass the cache (read AND write) — strict reporting requires the handler dispatch to actually run, which a cache hit would skip.
-
-`CacheOptions` fields: `enabled`, `directoryPath` (auto-created), `fileName?` (when set, collapses to a single-slot cache at that exact name), `maxAgeMs`.
+- **Bump `CACHE_SCHEMA_VERSION`** (`adapters/cache/constants.ts`) whenever the on-disk shape changes or the generator produces different metadata from the same input. Nothing else in the key tracks the generator.
+- **`strict` and `onUnmatchedDecorator` bypass the cache**, reading and writing: a hit would skip the handler dispatch they report on.

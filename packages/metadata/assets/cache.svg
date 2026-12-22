@@ -29,7 +29,7 @@ text{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-seri
 <rect class="sunk" x="28" y="70" width="380" height="204" rx="13"/>
 <text class="l" x="46" y="94">key: sha256 over five parts</text>
 <text class="c" x="46" y="122"><tspan class="ta">1</tspan></text>
-<text class="c" x="70" y="122">CACHE_SCHEMA_VERSION ('9')</text>
+<text class="c" x="70" y="122">CACHE_SCHEMA_VERSION</text>
 <text class="c" x="46" y="154"><tspan class="ta">2</tspan></text>
 <text class="c" x="70" y="154">source files: path + full text</text>
 <text class="c" x="46" y="186"><tspan class="ta">3</tspan></text>

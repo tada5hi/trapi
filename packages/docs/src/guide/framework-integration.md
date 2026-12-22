@@ -188,7 +188,7 @@ Wrapper packages typically need to forward types from `@trapi/core`, `@trapi/met
 | `HandlerContext`, `JsDocHandlerContext` | `@trapi/core` | What a handler's `apply` callback receives — `argument(i)`, `typeArgument(i)`, `parameterType()`, `decorator`. |
 | `DecoratorArgument`, `DecoratorTypeArgument`, `DecoratorSource` | `@trapi/core` | The AST-extraction shape handlers consume. |
 | `MarkerName`, `NumericKind`, `ParamKind`, `CollectionKind` | `@trapi/core` | Const objects + same-name type aliases for closed enumerations. |
-| `TsConfig`, `TsCompilerOptions` | `@trapi/metadata` | Wrapper around the typescript compiler-options shape. |
+| `TsConfig`, `TsCompilerOptions` | `@trapi/metadata` | The inline form of the `tsconfig` option, written as in a `tsconfig.json`. |
 | `readString`, `readNumber`, `readBoolean`, `readStringOrStringArray` | `@trapi/core` | Argument readers shared across presets. |
 | `requireArgument`, `requireNumber`, `requireString` | `@trapi/core` | Strict argument readers: `undefined` when the argument is absent, a `DECORATOR_ARGUMENT_INVALID` error when it is present but unreadable. |
 | `setControllerPaths`, `setMethodPath` | `@trapi/core` | Path-assignment helpers covering the singular-vs-plural asymmetry. |

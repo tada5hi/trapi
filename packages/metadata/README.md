@@ -84,7 +84,7 @@ npm install --save @trapi/metadata @trapi/core
 ```
 
 - **ESM only.** The package ships `dist/index.mjs` with an `import` export; there is no CommonJS build.
-- **`typescript` is a peer dependency** (`>=5.0.0`). The compiler you install is the one that reads your code.
+- **`typescript` is a peer dependency** (`>=7.1.2`). The compiler you install is the one that reads your code. It is a native binary per platform, installed through the optional dependencies of `typescript`. If your `typescript-eslint` needs TypeScript 6, install that version under an alias for ESLint only, as shown in the [migration guide](https://trapi.tada5hi.net/guide/migration-3.0).
 - **`@trapi/core`** is a dependency, but `@trapi/metadata` does not re-export it. Install it next to this package to import the `Metadata` type, the type guards and the handler builders (`createRegistry`, `method`, ...).
 - **A preset** maps decorator names to handlers. Install the one for your framework, for example `@trapi/preset-decorators-express` or `@trapi/preset-typescript-rest`, or pass your own.
 
@@ -108,12 +108,12 @@ console.log(metadata);
 
 `generateMetadata()` runs these steps:
 
-1. Loads `tsconfig` (when given) and expands `entryPoint` into a file list.
+1. Expands `entryPoint` into a file list, starts the compiler process and loads `tsconfig` (when given).
 2. Builds a TypeScript program from those files. Every file the program pulls in through imports is walked too, unless `ignore` excludes it.
 3. Loads the preset and the inline `registry` into one handler registry.
 4. Computes the cache key and returns the cached result on a hit (see [Caching](#caching)).
-5. On a miss, runs the controller, method and parameter generators over every named class and resolves each type with `TypeNodeResolver`.
-6. Reports unmatched decorators when `strict` or `onUnmatchedDecorator` is set.
+5. On a miss, runs the controller, method and parameter generators over every named class and resolves each type.
+6. Reports unmatched decorators when `strict` or `onUnmatchedDecorator` is set, and ends the compiler process.
 
 ### Generate OpenAPI from the metadata
 
@@ -236,15 +236,18 @@ await generateMetadata({
 // a path, parsed with TypeScript's own config parser (extends chains and paths resolve as under tsc)
 tsconfig: './tsconfig.json'
 
-// an inline object
+// an inline object, written as in a tsconfig.json
 tsconfig: {
     compilerOptions: {
+        target: 'ES2022',
         experimentalDecorators: true,
     },
 }
 ```
 
-A relative path resolves against `process.cwd()`. If the file cannot be read or is not a JSON object, generation does not fail: it continues with TypeScript's default compiler options, as it does when `tsconfig` is omitted. Point it at the configuration you compile with, so `paths` and the decorator settings match your build.
+A relative path resolves against `process.cwd()`. Point it at the configuration you compile with, so `paths` and the decorator settings match your build. Without `tsconfig`, TypeScript's default compiler options apply.
+
+A missing file throws `CONFIG_TSCONFIG_NOT_FOUND`, an invalid file or object `CONFIG_TSCONFIG_INVALID`. Options that TypeScript 7 has removed (`baseUrl`, `target: 'ES5'`, `moduleResolution: 'node'`) are invalid, and so are numeric enum values in an inline object. A valid config whose `files` or `include` match nothing is accepted, because the files come from `entryPoint`.
 
 ### Presets and inline registries
 
@@ -417,6 +420,7 @@ The generators also reject or skip these shapes:
 - **Destructured parameters** (`getOne({ id }: Params)`) are rejected; use a plain identifier.
 - **Query parameter types** are limited to scalars (`string`, the number kinds, `boolean`, dates, `Buffer`), enums, unions, objects (which are decomposed) and arrays of scalars. Anything else, including an array of a named enum (`Role[]`), throws `PARAMETER_TYPE_UNSUPPORTED`. An array query parameter defaults to `collectionFormat: 'multi'`.
 - **Generic base classes:** an inherited method is resolved from the base declaration, so a class type parameter is not replaced by the subclass's type argument. `getMany(): T[]` inherited through `extends CrudController<Entity>` resolves to an array of `any`.
+- **Very deep and growing types:** a type nested deeper than the resolver follows, and a generic that refers to itself with a growing type argument (`next?: Grow<T[]>`), end in `any`.
 - **Decorator arguments** are read statically from the AST. A value computed at runtime cannot be read.
 
 ## Errors
@@ -424,7 +428,9 @@ The generators also reject or skip these shapes:
 | Error | Code | Thrown when |
 | --- | --- | --- |
 | `ConfigError` | `CONFIG_PRESET_MISSING` | Files were scanned, no controller was found and neither `preset` nor `registry` is set. |
-| `ConfigError` | `CONFIG_TSCONFIG_MALFORMED` | `loadTSConfig()` reads a file that is not a JSON object. `generateMetadata()` catches it and continues with default compiler options. |
+| `ConfigError` | `CONFIG_TSCONFIG_NOT_FOUND` | The `tsconfig` file does not exist. |
+| `ConfigError` | `CONFIG_TSCONFIG_INVALID` | The `tsconfig` file or object has an error or uses an option that TypeScript 7 has removed. |
+| `GeneratorError` | `GENERATOR_COMPILER_FAILED` | The compiler process failed; the original error is the `cause`. |
 | `GeneratorError` | `GENERATOR_PARAMETER_GENERATION_FAILED` | Any parameter error; the original error is the `cause`. |
 | `GeneratorError` | `GENERATOR_BODY_PARAMETER_DUPLICATE` | A method has more than one body parameter. |
 | `GeneratorError` | `GENERATOR_BODY_FORM_CONFLICT` | A method mixes `body`/`bodyProp` with form parameters. |
@@ -443,21 +449,18 @@ All errors of this package extend `MetadataError`. `isGeneratorError()` and `isR
 
 ## API
 
-The stable public surface is documented in the [API Reference](https://trapi.tada5hi.net/guide/metadata-api-reference). Anything not listed there should be treated as internal even if it is re-exported, and may change without a major version bump.
+The stable public surface is documented in the [API Reference](https://trapi.tada5hi.net/guide/metadata-api-reference). The package exports nothing beyond this table:
 
 | Export | Kind | Purpose |
 | --- | --- | --- |
 | `generateMetadata(options)` | function | Extract `Metadata` from TypeScript source. |
 | `MetadataGenerateOptions`, `MetadataGeneratorOptions`, `EntryPoint`, `EntryPointOptions` | types | The options above. |
-| `CacheOptions`, `CacheOptionsInput` | types | Cache settings. |
-| `TsConfig`, `loadTSConfig()`, `softLoadTsconfig()` | type, functions | Read a `tsconfig.json`; the soft variant returns `{}` on failure. |
-| `scanSourceFiles(entryPoint)` | function | Expand an `EntryPoint` into absolute file paths. |
+| `CacheOptions` | type | Cache settings. |
+| `CACHE_FILE_PREFIX`, `CACHE_FILE_SUFFIX` | constants | The parts of a cache file name around the cache key. |
+| `TsConfig`, `TsCompilerOptions` | types | The inline form of the `tsconfig` option. |
 | `MetadataError`, `ConfigError`, `GeneratorError`, `ParameterError`, `ResolverError`, `ValidatorError` | classes | Errors, see [Errors](#errors). |
 | `ConfigErrorCode`, `GeneratorErrorCode`, `ParameterErrorCode`, `ValidatorErrorCode` | constants | Error codes. |
 | `isGeneratorError()`, `isResolverError()` | functions | Error type guards. |
-| `applyDecoratorHandlers()`, `applyJsDocHandlers()`, `buildDecoratorSources()`, `buildJsDocSources()`, `readNodeDecorators()` | functions | Low-level decorator orchestration on a TypeScript node, for custom generators and tests. |
-| `MetadataGenerator`, `ControllerGenerator`, `MethodGenerator`, `ParameterGenerator`, `TypeNodeResolver` | classes | Internals, exported for extension. Not part of the stable surface. |
-| `CacheClient`, `composeCacheKey()`, `hashRegistry()`, `hashCompilerOptions()`, `CACHE_SCHEMA_VERSION` | class, functions, constant | Cache internals. Not part of the stable surface. |
 
 `Metadata`, `Controller`, `Method`, `Parameter`, the `Type` union, the type guards and the handler builders live in `@trapi/core`.
 
@@ -491,7 +494,7 @@ Framework-neutral domain types and the preset machinery live in `@trapi/core`. T
 ## Notes
 
 - **The cache is on unless you turn it off.** Omitting `cache` writes to `os.tmpdir()`. Use `cache: false` for builds that must always re-extract.
-- **A broken `tsconfig` path is not an error.** Generation continues with default compiler options, which can change how decorators, `paths` and types resolve.
+- **A broken `tsconfig` stops the run.** A path that does not exist and a config that TypeScript 7 rejects throw a `ConfigError`.
 - **Every named class in the program is a candidate**, including classes in imported files. Use `ignore` to keep imported code out of the walk and out of the cache key.
 - **Hiding an override does not hide the inherited route.** A subclass method marked `@Hidden()` produces no route, so its name is not taken, and the base class's decorated method of the same name is still inherited.
 - **Metadata keeps TypeScript detail.** Tuples, intersections and `never` reach the output as their own nodes; lossy conversions happen in `@trapi/swagger`.

@@ -159,4 +159,27 @@ describe('getSymbolDescription', () => {
         expect(describeAll(parameters)).toEqual(['from the tag', 'its own\nfrom the tag']);
         expect(describeAll(propertiesOf(derived))).toEqual([undefined, 'its own']);
     });
+
+    it('should end where a member is inherited from itself', () => {
+        const program = compiler.program({
+            'sample.ts': `
+                class Model implements Contract { value!: string }
+                interface Contract extends Model {}
+
+                class Described implements Partner {
+                    /** Its own. */
+                    value!: string;
+                }
+                interface Partner extends Described { value: string }
+            `,
+        });
+        const [model, , , partner] = program.file('sample.ts').statements as unknown as (ClassDeclaration | InterfaceDeclaration)[];
+        const describeFirst = (node: ClassDeclaration | InterfaceDeclaration) => getSymbolDescription(
+            program.checker.getSymbolAtLocation((node.members[0] as unknown as { name: Node }).name)!,
+            program.checker,
+        );
+
+        expect(describeFirst(model!)).toBeUndefined();
+        expect(describeFirst(partner!)).toEqual('Its own.');
+    });
 });

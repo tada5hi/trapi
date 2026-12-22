@@ -129,7 +129,10 @@ function describe(
     name: string,
     checker: Checker,
     isOverridden: boolean,
+    visited = new Set<Declaration>(),
 ): string | undefined {
+    declarations.forEach((declaration) => visited.add(declaration));
+
     const texts = [...new Set(declarations.flatMap((declaration) => getCommentTexts(declaration, isOverridden)))];
     const inheritsText = texts.length === 0 || declarations.some((declaration) => hasInheritDocTag(declaration));
 
@@ -137,7 +140,13 @@ function describe(
         const overridden = new Set(declarations.map((declaration) => getOverriddenSymbol(declaration, name, checker)));
 
         for (const member of overridden) {
-            texts.unshift((member && describe(getSymbolDeclarations(member), member.name, checker, true)) ?? '');
+            // A class can implement an interface that extends the class
+            // itself, so that a member leads back to one described before.
+            const inherited = getSymbolDeclarations(member).filter((declaration) => !visited.has(declaration));
+
+            if (member && inherited.length > 0) {
+                texts.unshift(describe(inherited, member.name, checker, true, visited) ?? '');
+            }
         }
     }
 

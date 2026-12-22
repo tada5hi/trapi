@@ -7,6 +7,7 @@
 
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import path from 'node:path';
 import { minimatch } from 'minimatch';
 import type { Node } from 'typescript/ast';
 import type { Checker, Program } from 'typescript/sync';
@@ -58,6 +59,10 @@ import type {
  */
 const DEPENDENCY_DECLARATION_PATTERN = /[\\/]node_modules[\\/].*\.d\.[cm]?ts$/;
 
+function toComparablePath(fileName: string): string {
+    return fileName.replace(/\\/g, '/');
+}
+
 export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator {
     public readonly nodes : Node[];
 
@@ -70,6 +75,12 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
     public readonly config: MetadataGeneratorOptions;
 
     private readonly program: Program;
+
+    /**
+     * The files the entry points select. The program knows a linked file by
+     * its real path.
+     */
+    private readonly entryFiles: ReadonlySet<string>;
 
     private isDisposed = false;
 
@@ -94,6 +105,11 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
     constructor(context: MetadataGeneratorContext) {
         this.nodes = [];
         this.config = context.options;
+        this.entryFiles = new Set(context.sourceFiles
+            .flatMap((fileName) => (DEPENDENCY_DECLARATION_PATTERN.test(path.resolve(fileName)) ?
+                [path.resolve(fileName), fs.realpathSync(fileName)] :
+                []))
+            .map((fileName) => toComparablePath(fileName)));
 
         this.cache = new CacheClient(context.options.cache);
         this.registry = createRegistry();
@@ -294,9 +310,14 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
             hash.update('\0');
 
             // The declaration files of the standard library and of packages
-            // have no controllers. Their nodes are not fetched from the
-            // compiler process, which takes longer than all other files.
-            if (DEPENDENCY_DECLARATION_PATTERN.test(fileName)) {
+            // have no controllers, unless they are selected. Their nodes are
+            // not fetched from the compiler process, which takes longer than
+            // all other files.
+            if (
+                DEPENDENCY_DECLARATION_PATTERN.test(fileName) &&
+                !this.entryFiles.has(toComparablePath(fileName)) &&
+                !this.isAllowedPath(fileName)
+            ) {
                 hash.update(fs.readFileSync(fileName));
                 hash.update('\0');
 

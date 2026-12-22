@@ -72,42 +72,50 @@ export class PrimitiveResolver {
             }
 
             if (resolved === 'number') {
-                if (!parentNode) {
-                    return { typeName: TypeName.DOUBLE };
-                }
-
-                // For each numeric kind: check decorator handlers first (preset
-                // may rename `@IsInt`), then JSDoc handlers (preset may rename
-                // `@isInt`). Both lookups use the registry markers.
-                const presentJsDocTags = new Set(
-                    getJSDocTagNames(parentNode).map((tag) => tag.toLowerCase()),
-                );
-
-                for (const kind of [NumericKind.Int, NumericKind.Long, NumericKind.Float, NumericKind.Double] as const) {
-                    const matchKind = (m: ResolverMarker) => numericMarkerKind(m) === kind;
-
-                    const decoratorNames = namesForMarker(this.registry, matchKind);
-
-                    for (const name of decoratorNames) {
-                        if (hasDecoratorNamed(parentNode, name)) {
-                            return { typeName: NUMERIC_KIND_TO_TYPE_NAME[kind] } as PrimitiveType;
-                        }
-                    }
-
-                    const jsDocTags = tagsForMarker(this.registry, matchKind);
-
-                    for (const tag of jsDocTags) {
-                        if (presentJsDocTags.has(tag.toLowerCase())) {
-                            return { typeName: NUMERIC_KIND_TO_TYPE_NAME[kind] } as PrimitiveType;
-                        }
-                    }
-                }
-
-                return { typeName: TypeName.DOUBLE };
+                return this.resolveNumber(parentNode);
             }
         }
 
         return undefined;
+    }
+
+    /**
+     * The numeric type of a `number`, narrowed by the numeric markers on the
+     * node that declares it.
+     */
+    resolveNumber(parentNode?: Node) : PrimitiveType {
+        if (!parentNode) {
+            return { typeName: TypeName.DOUBLE };
+        }
+
+        // For each numeric kind: check decorator handlers first (preset
+        // may rename `@IsInt`), then JSDoc handlers (preset may rename
+        // `@isInt`). Both lookups use the registry markers.
+        const presentJsDocTags = new Set(
+            getJSDocTagNames(parentNode).map((tag) => tag.toLowerCase()),
+        );
+
+        for (const kind of [NumericKind.Int, NumericKind.Long, NumericKind.Float, NumericKind.Double] as const) {
+            const matchKind = (m: ResolverMarker) => numericMarkerKind(m) === kind;
+
+            const decoratorNames = namesForMarker(this.registry, matchKind);
+
+            for (const name of decoratorNames) {
+                if (hasDecoratorNamed(parentNode, name)) {
+                    return { typeName: NUMERIC_KIND_TO_TYPE_NAME[kind] } as PrimitiveType;
+                }
+            }
+
+            const jsDocTags = tagsForMarker(this.registry, matchKind);
+
+            for (const tag of jsDocTags) {
+                if (presentJsDocTags.has(tag.toLowerCase())) {
+                    return { typeName: NUMERIC_KIND_TO_TYPE_NAME[kind] } as PrimitiveType;
+                }
+            }
+        }
+
+        return { typeName: TypeName.DOUBLE };
     }
 
     resolveSyntaxKind(syntaxKind: SyntaxKind) {

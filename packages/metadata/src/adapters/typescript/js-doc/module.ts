@@ -13,7 +13,6 @@ import type {
 } from 'typescript';
 import { SyntaxKind, isJSDocParameterTag } from 'typescript';
 import { MetadataError } from '../../../core/error';
-import { hasOwnProperty } from '../../../core/utils';
 import type { JSDocTagName } from './constants';
 import { transformJSDocComment } from './utils';
 
@@ -35,7 +34,7 @@ export function getJSDocDescription(node: Node, index?: number) : string | undef
 // -----------------------------------------
 
 export function getJSDoc(node: Node, index?: number) : undefined | JSDoc {
-    if (!hasOwnProperty(node, 'jsDoc')) {
+    if (!('jsDoc' in node)) {
         return undefined;
     }
 

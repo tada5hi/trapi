@@ -6,7 +6,7 @@
  */
 
 import { isObject } from 'smob';
-import { NodeBuilderFlags, displayPartsToString, isIdentifier } from 'typescript';
+import { displayPartsToString, isIdentifier } from 'typescript';
 import type { ParameterDeclaration } from 'typescript';
 import {
     CollectionFormat,
@@ -369,23 +369,15 @@ export class ParameterGenerator implements IParameterGenerator {
     }
 
     private resolveType(): Type {
-        let typeNode = this.parameter.type;
-
-        if (!typeNode) {
-            const t = this.current.typeChecker.getTypeAtLocation(this.parameter);
-
-            typeNode = this.current.typeChecker.typeToTypeNode(
-                t,
-                undefined,
-                NodeBuilderFlags.NoTruncation,
-            );
+        if (this.parameter.type) {
+            return new TypeNodeResolver(this.parameter.type, this.current, this.parameter).resolve();
         }
 
-        if (!typeNode) {
-            throw new ParameterError({ message: `Could not resolve type for parameter '${this.getParameterName()}'.` });
-        }
-
-        return new TypeNodeResolver(typeNode, this.current, this.parameter).resolve();
+        return TypeNodeResolver.resolveType(
+            this.current.typeChecker.getTypeAtLocation(this.parameter),
+            this.current,
+            this.parameter,
+        );
     }
 
     private getParameterName(): string {

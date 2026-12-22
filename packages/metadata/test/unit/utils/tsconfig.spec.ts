@@ -7,7 +7,7 @@
 
 import { describe, expect, it } from 'vitest';
 import path from 'node:path';
-import { loadTSConfig, softLoadTsconfig } from '../../../src';
+import { loadTSConfig, softLoadTsconfig } from '../../../src/adapters/filesystem/tsconfig/module';
 
 describe('src/typescript.ts', () => {
     it('should load tsconfig', async () => {

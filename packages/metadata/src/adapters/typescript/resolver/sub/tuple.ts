@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { isNamedTupleMember, isTupleTypeNode } from 'typescript';
+import { isArrayTypeNode, isNamedTupleMember, isTupleTypeNode } from 'typescript';
 import type { TypeNode } from 'typescript';
 import { TypeName } from '@trapi/core';
 import type { TupleType, Type } from '@trapi/core';
@@ -23,8 +23,13 @@ export function resolveTupleType(
         const isNamed = isNamedTupleMember(element);
         const actualType = isNamed ? element.type : element;
 
+        // The instance of a rest element is the one of its element type.
+        const type: Type = isNamed && element.dotDotDotToken && isArrayTypeNode(actualType) ?
+            { typeName: TypeName.ARRAY, elementType: ctx.resolveType(actualType.elementType, ctx.parentNode, ctx.context) } :
+            ctx.resolveType(actualType, ctx.parentNode, ctx.context);
+
         return {
-            type: ctx.resolveType(actualType, ctx.parentNode, ctx.context),
+            type,
             ...(isNamed && { name: element.name.text }),
         };
     });

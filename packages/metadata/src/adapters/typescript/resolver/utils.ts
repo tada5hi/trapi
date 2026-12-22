@@ -7,21 +7,20 @@
 import type {
     Node,
     TypeChecker,
-    TypeNode,
 } from 'typescript';
 import { SyntaxKind, displayPartsToString } from 'typescript';
-import { hasOwnProperty } from '../../../core/utils';
-import { ResolverError } from '../../../core/error/resolver';
 
 export function getNodeDescription(
     node: Node,
     typeChecker: TypeChecker,
 ) {
-    if (!hasOwnProperty(node, 'name')) {
+    const { name } = node as Node & { name?: Node };
+
+    if (!name) {
         return undefined;
     }
 
-    const symbol = typeChecker.getSymbolAtLocation(node.name as Node);
+    const symbol = typeChecker.getSymbolAtLocation(name);
 
     if (!symbol) {
         return undefined;
@@ -43,17 +42,4 @@ export function getNodeDescription(
     }
 
     return undefined;
-}
-
-export function toTypeNodeOrFail(
-    typeChecker: TypeChecker,
-    ...args: Parameters<TypeChecker['typeToTypeNode']>
-) : TypeNode {
-    const output = typeChecker.typeToTypeNode(...args);
-
-    if (typeof output === 'undefined') {
-        throw new ResolverError('Type could not be transformed to TypeNode.');
-    }
-
-    return output;
 }

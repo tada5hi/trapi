@@ -5,12 +5,12 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { NodeBuilderFlags, SyntaxKind, isTypeOperatorNode } from 'typescript';
+import { SyntaxKind, isTypeOperatorNode } from 'typescript';
 import type { TypeNode } from 'typescript';
-import { ResolverError } from '../../../../core/error/resolver';
+import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type { Type } from '@trapi/core';
+import { displayType } from '../../checker';
 import type { SubResolverContext } from '../types';
-import { toTypeNodeOrFail } from '../utils';
 
 export function resolveTypeOperatorType(
     typeNode: TypeNode,
@@ -24,20 +24,17 @@ export function resolveTypeOperatorType(
         const type = ctx.typeChecker.getTypeFromTypeNode(typeNode);
 
         try {
-            return ctx.resolveType(
-                toTypeNodeOrFail(ctx.typeChecker, type, undefined, NodeBuilderFlags.NoTruncation),
-                typeNode,
-                ctx.context,
-                ctx.referencer,
-            );
+            // The keys of a type parameter are those of what it is bound to.
+            return ctx.resolveCheckerType(type, typeNode, { instance: ctx.instance });
         } catch (err) {
-            const indexedTypeName = ctx.typeChecker.typeToString(
+            const indexedTypeName = displayType(
+                ctx.typeChecker,
                 ctx.typeChecker.getTypeFromTypeNode(typeNode.type),
             );
-            throw new ResolverError(
+            throw ResolverUnsupportedError.wrap(
                 `Could not determine the keys on ${indexedTypeName}`,
                 typeNode,
-                { cause: err },
+                err,
             );
         }
     }

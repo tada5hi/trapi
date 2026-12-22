@@ -6,7 +6,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { normalizePath } from '../../../src';
+import { normalizePath } from '../../../src/core/utils/path-normalize';
 
 describe('src/utils/path.ts', () => {
     it('should normalize path parameters', () => {

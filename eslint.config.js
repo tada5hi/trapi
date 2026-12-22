@@ -6,7 +6,7 @@ import config from '@tada5hi/eslint-config';
 // `typescript` to the dev-only TS 6 alias instead.
 registerHooks({
     resolve(specifier, context, nextResolve) {
-        if (specifier === 'typescript' || specifier.startsWith('typescript/')) {
+        if (specifier === 'typescript' || specifier.startsWith('typescript/lib/')) {
             return nextResolve(`typescript6${specifier.slice('typescript'.length)}`, context);
         }
 

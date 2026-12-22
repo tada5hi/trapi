@@ -294,7 +294,7 @@ See [Configuration](/guide/metadata-configuration#tsconfig) for how an invalid c
 
 ### `CACHE_FILE_PREFIX`, `CACHE_FILE_SUFFIX`
 
-The parts of a cache file name around the cache key: `.trapi-metadata-` and `.json`. Use them to find the cache files in a directory.
+The parts of a cache file name around the cache key: `.trapi-metadata-` and `.json`. Use them to find the cache files in a directory. A cache with a `fileName` option uses that name as it is instead.
 
 ### `ParamKind`, `MarkerName`, `NumericKind`, `DecoratorTargetKind`, `CollectionKind`
 

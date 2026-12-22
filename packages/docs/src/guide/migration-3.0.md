@@ -111,7 +111,7 @@ The main entry point of `typescript` 7 has no compiler API, so tools built on th
 }
 ```
 
-The `overrides` entry lets npm accept TypeScript 7 next to `typescript-eslint`, whose peer range ends before it. In the ESLint process, a resolve hook then swaps in the alias:
+The `overrides` entry lets npm accept TypeScript 7 next to `typescript-eslint`, whose peer range ends before it. In the ESLint process, a resolve hook then swaps in the alias. It leaves the entry points of the new API (`typescript/sync`, `typescript/ast`) alone, which the alias does not have:
 
 ```javascript
 // eslint.config.js
@@ -119,7 +119,7 @@ import { registerHooks } from 'node:module';
 
 registerHooks({
     resolve(specifier, context, nextResolve) {
-        if (specifier === 'typescript' || specifier.startsWith('typescript/')) {
+        if (specifier === 'typescript' || specifier.startsWith('typescript/lib/')) {
             return nextResolve(`typescript6${specifier.slice('typescript'.length)}`, context);
         }
 

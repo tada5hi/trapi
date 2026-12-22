@@ -10,7 +10,9 @@ import {
     ObjectFlags,
     TypeFlags,
     TypeFormatFlags,
+    isClassExpression,
     isIdentifier,
+    isModuleDeclaration,
 } from 'typescript';
 import type {
     BigIntLiteralType,
@@ -61,6 +63,33 @@ export function getSymbolDeclarations(symbol: TsSymbol | undefined): Declaration
  */
 export function getSymbolDeclaration(symbol: TsSymbol | undefined): Declaration | undefined {
     return getSymbolDeclarations(symbol)[0];
+}
+
+/**
+ * The namespaces a declaration is in, as a prefix of its name: `V1.` of
+ * `V1.Item`, an empty string outside of a namespace.
+ */
+export function getNamespacePrefix(declaration: Node): string {
+    let prefix = '';
+
+    for (let node = declaration.parent; node; node = node.parent) {
+        // Not `declare module 'name'` and `declare global`.
+        if (isModuleDeclaration(node) && isIdentifier(node.name) && node.name.text !== 'global') {
+            prefix = `${node.name.text}.${prefix}`;
+        }
+    }
+
+    return prefix;
+}
+
+/**
+ * Whether a symbol is a class expression without a name. There is no name to
+ * refer to its instances by.
+ */
+export function isAnonymousClass(symbol: TsSymbol): boolean {
+    const declaration = getSymbolDeclaration(symbol);
+
+    return !!declaration && isClassExpression(declaration) && !declaration.name;
 }
 
 export function getSymbolValueDeclaration(symbol: TsSymbol | undefined): Declaration | undefined {
@@ -194,12 +223,16 @@ export function getReferencerType(typeChecker: TypeChecker, referencer: TypeNode
 // ---------------------------------------------------------------------------
 
 /**
- * The text of a type, for reference names and error messages.
+ * The text of a type, for reference names and error messages. A type in a
+ * namespace is written with it (`V1.Item`), so that two of the same name are
+ * told apart. The file a type is from is left out.
  */
 export function displayType(typeChecker: TypeChecker, type: TsType, enclosing?: Node): string {
     return typeChecker.typeToString(
         type,
         enclosing,
-        TypeFormatFlags.NoTruncation | TypeFormatFlags.UseAliasDefinedOutsideCurrentScope,
-    );
+        TypeFormatFlags.NoTruncation |
+        TypeFormatFlags.UseAliasDefinedOutsideCurrentScope |
+        TypeFormatFlags.UseFullyQualifiedType,
+    ).replace(/\bimport\("(?:[^"\\]|\\.)*"\)\./g, '');
 }

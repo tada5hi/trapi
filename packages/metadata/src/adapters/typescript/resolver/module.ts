@@ -87,6 +87,7 @@ import {
     displayType,
     getAliasSymbol,
     getAliasTypeArguments,
+    getNamespacePrefix,
     getReferenceTypeArguments,
     getReferencerType,
     getSymbolDeclaration,
@@ -1054,12 +1055,12 @@ export class TypeNodeResolver extends ResolverBase {
         let name: string;
 
         if (isEnumMember(declaration)) {
-            name = `${declaration.parent.name.text}.${typeName}`;
+            name = `${getNamespacePrefix(declaration)}${declaration.parent.name.text}.${typeName}`;
         } else if (typeArguments.length > 0) {
             // An argument may name a type parameter in scope.
             const argumentNames = typeArguments.map((argument) => this.checkerTypeText(argument, this.context));
 
-            name = `${typeName}<${argumentNames.join(', ')}>`;
+            name = `${getNamespacePrefix(declaration)}${typeName}<${argumentNames.join(', ')}>`;
 
             // Only a type argument that is built from a type parameter in
             // scope, without being one, can make every level of a type
@@ -1073,7 +1074,7 @@ export class TypeNodeResolver extends ResolverBase {
                 );
             }
         } else {
-            name = typeName;
+            name = `${getNamespacePrefix(declaration)}${typeName}`;
         }
 
         // The instance of the reference is the same named type with the

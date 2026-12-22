@@ -13,7 +13,7 @@ import {
     isStringLiteral,
 } from 'typescript';
 import type { HasType, Node, TypeNode } from 'typescript';
-import { displayType, getSymbolDeclaration } from '../../checker';
+import { displayType, getSymbolValueDeclaration } from '../../checker';
 import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type { Type } from '@trapi/core';
 import type { SubResolverContext } from '../types';
@@ -68,7 +68,10 @@ export function resolveIndexedAccessType(
             );
         }
 
-        const declaration = getSymbolDeclaration(symbol);
+        // A property of a mapped type has no value declaration. The one it
+        // comes from may name a type parameter that is not in scope here
+        // (`Pick<Box<string>, 'value'>['value']`).
+        const declaration = getSymbolValueDeclaration(symbol);
 
         if (hasType(declaration) && declaration.type) {
             return ctx.resolveType(

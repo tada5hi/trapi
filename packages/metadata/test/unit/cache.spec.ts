@@ -73,7 +73,7 @@ describe('src/cache', () => {
                 schemaVersion: '7',
             });
 
-            expect(CACHE_SCHEMA_VERSION).not.toEqual('7');
+            expect(Number(CACHE_SCHEMA_VERSION)).toBeGreaterThan(9);
             expect(await cache.get('key-v7')).toBeUndefined();
         });
 

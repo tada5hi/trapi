@@ -128,6 +128,7 @@ const METHOD_SETS = [
     'library-bases',
     'deep-models',
     'circular-references',
+    'review-findings',
 ];
 
 const METHOD = /public (?:async )?(\w+)\(/;
@@ -218,9 +219,7 @@ describe('parity corpus', () => {
     let expected: Record<string, Result> = {};
 
     beforeAll(() => {
-        if (!isUpdate) {
-            expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8')) as Record<string, Result>;
-        }
+        expected = JSON.parse(fs.readFileSync(expectedPath, 'utf8')) as Record<string, Result>;
 
         directory = fs.mkdtempSync(path.join(os.tmpdir(), 'trapi-parity-'));
 
@@ -235,6 +234,7 @@ describe('parity corpus', () => {
     afterAll(() => {
         if (isUpdate) {
             const lines = Object.keys(expected).sort()
+                .filter((key) => INPUTS.some(([input]) => input === key))
                 .map((key) => `${JSON.stringify(key)}: ${JSON.stringify(expected[key])}`);
 
             fs.writeFileSync(expectedPath, `{\n${lines.join(',\n')}\n}\n`);

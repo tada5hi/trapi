@@ -17,6 +17,7 @@ import type {
     Symbol as TsSymbol,
     Type as TsType,
     UnionType as TsUnionType,
+    TypeChecker,
 } from 'typescript';
 import { TypeName, UtilityTypeName } from '@trapi/core';
 import type {
@@ -38,6 +39,7 @@ import {
     getTupleElements,
     getUnionOrigin,
     hasTypeFlag,
+    isAnonymousClass,
     isArrayType,
     isBigIntLiteralType,
     isBooleanLiteralType,
@@ -244,7 +246,11 @@ export function resolveCheckerType(
     if (isTypeReference(type) || isClassOrInterfaceType(type)) {
         const symbol = type.getSymbol();
 
-        if (symbol && (symbol.flags & (SymbolFlags.Class | SymbolFlags.Interface)) !== 0) {
+        if (
+            symbol &&
+            (symbol.flags & (SymbolFlags.Class | SymbolFlags.Interface)) !== 0 &&
+            !isAnonymousClass(symbol)
+        ) {
             const typeArguments = isTypeReference(type) ? getReferenceTypeArguments(typeChecker, type) : [];
 
             return resolveNamedType(symbol, typeArguments, type, false, ctx, options);
@@ -633,8 +639,9 @@ function resolveObjectType(type: TsType, ctx: SubResolverContext, options: Check
     const { typeChecker } = ctx;
     const symbol = type.getSymbol();
 
-    // `typeof Foo` of a class, an enum or a namespace.
-    if (symbol && (symbol.flags & (SymbolFlags.Class | SymbolFlags.Enum | SymbolFlags.ValueModule)) !== 0) {
+    // `typeof Foo` of a class, an enum or a namespace. An instance of a class
+    // without a name is resolved by its members.
+    if (symbol && !isClassOrInterfaceType(type) && (symbol.flags & (SymbolFlags.Class | SymbolFlags.Enum | SymbolFlags.ValueModule)) !== 0) {
         throw new ResolverUnsupportedError(`Unknown type: ${displayType(typeChecker, type)}`);
     }
 
@@ -691,12 +698,38 @@ function resolveObjectType(type: TsType, ctx: SubResolverContext, options: Check
 
 function isExpanding(type: TsType, ctx: SubResolverContext): boolean {
     for (const expanding of ctx.expanding.types) {
-        if (expanding === type || isSameAliasApplication(expanding, type)) {
+        if (expanding === type || (isSameAliasApplication(expanding, type) && !hasTypeArgument(expanding, type, ctx.typeChecker))) {
             return true;
         }
     }
 
     return false;
+}
+
+/**
+ * Whether a type is written inside the type arguments of another one:
+ * `Partial<Box<A>>` of `Partial<Box<Partial<Box<A>>>>`. It is smaller than the
+ * other one, so that following it comes to an end.
+ */
+function hasTypeArgument(
+    type: TsType,
+    argument: TsType,
+    typeChecker: TypeChecker,
+    visited = new Set<TsType>(),
+): boolean {
+    if (visited.has(type)) {
+        return false;
+    }
+
+    visited.add(type);
+
+    const parts = [
+        ...getAliasTypeArguments(type),
+        ...(isUnionType(type) || isIntersectionType(type) ? type.types : []),
+        ...(isTypeReference(type) ? typeChecker.getTypeArguments(type) : []),
+    ];
+
+    return parts.some((part) => part === argument || hasTypeArgument(part, argument, typeChecker, visited));
 }
 
 /**

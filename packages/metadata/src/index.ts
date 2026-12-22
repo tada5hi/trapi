@@ -18,20 +18,17 @@ export {
     ValidatorErrorCode,
     isGeneratorError,
     isResolverError,
-    prettyLocationOfNode,
-    prettyTroubleCause,
 } from './core';
 export type {
     EntryPoint,
     EntryPointOptions,
-    IGeneratorContext,
-    IMetadataGenerator,
-    IReferenceTypeRegistry,
-    IResolverContext,
     MetadataGenerateOptions,
-    MetadataGeneratorContext,
     MetadataGeneratorOptions,
 } from './core';
-export * from './adapters';
-export * from './app';
-export * from './core/utils';
+export { CACHE_FILE_PREFIX, CACHE_FILE_SUFFIX } from './adapters';
+export type {
+    CacheOptions,
+    TsCompilerOptions,
+    TsConfig,
+} from './adapters';
+export { generateMetadata } from './app';

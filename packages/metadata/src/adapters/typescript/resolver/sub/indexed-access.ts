@@ -13,10 +13,10 @@ import {
     isStringLiteral,
 } from 'typescript';
 import type { HasType, Node, TypeNode } from 'typescript';
-import { ResolverError } from '../../../../core/error/resolver';
+import { displayType, getSymbolDeclaration } from '../../checker';
+import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type { Type } from '@trapi/core';
 import type { SubResolverContext } from '../types';
-import { toTypeNodeOrFail } from '../utils';
 
 export function resolveIndexedAccessType(
     typeNode: TypeNode,
@@ -36,18 +36,13 @@ export function resolveIndexedAccessType(
         const type = numberIndexType ? objectType.getNumberIndexType() : objectType.getStringIndexType();
 
         if (type === undefined) {
-            throw new ResolverError(
-                `Could not determine ${numberIndexType ? 'number' : 'string'} index on ${ctx.typeChecker.typeToString(objectType)}`,
+            throw new ResolverUnsupportedError(
+                `Could not determine ${numberIndexType ? 'number' : 'string'} index on ${displayType(ctx.typeChecker, objectType)}`,
                 typeNode,
             );
         }
 
-        return ctx.resolveType(
-            toTypeNodeOrFail(ctx.typeChecker, type, undefined, undefined),
-            typeNode,
-            ctx.context,
-            ctx.referencer,
-        );
+        return ctx.resolveCheckerType(type, typeNode);
     }
 
     // Variant 2: T['key'] or T[0]
@@ -59,7 +54,7 @@ export function resolveIndexedAccessType(
         )
     ) {
         const hasType = (node: Node | undefined): node is HasType => node !== undefined &&
-            Object.prototype.hasOwnProperty.call(node, 'type');
+            'type' in node;
 
         const symbol = ctx.typeChecker.getPropertyOfType(
             ctx.typeChecker.getTypeFromTypeNode(typeNode.objectType),
@@ -67,35 +62,32 @@ export function resolveIndexedAccessType(
         );
 
         if (symbol === undefined) {
-            throw new ResolverError(
-                `Could not determine the keys on ${ctx.typeChecker.typeToString(ctx.typeChecker.getTypeFromTypeNode(typeNode.objectType))}`,
+            throw new ResolverUnsupportedError(
+                `Could not determine the keys on ${displayType(ctx.typeChecker, ctx.typeChecker.getTypeFromTypeNode(typeNode.objectType))}`,
                 typeNode,
             );
         }
 
-        if (hasType(symbol.valueDeclaration) && symbol.valueDeclaration.type) {
+        const declaration = getSymbolDeclaration(symbol);
+
+        if (hasType(declaration) && declaration.type) {
             return ctx.resolveType(
-                symbol.valueDeclaration.type,
+                declaration.type,
                 typeNode,
                 ctx.context,
                 ctx.referencer,
             );
         }
 
-        const declaration = ctx.typeChecker.getTypeOfSymbolAtLocation(symbol, typeNode.objectType);
+        const propertyType = ctx.typeChecker.getTypeOfSymbolAtLocation(symbol, typeNode.objectType);
 
         try {
-            return ctx.resolveType(
-                toTypeNodeOrFail(ctx.typeChecker, declaration, undefined, undefined),
-                typeNode,
-                ctx.context,
-                ctx.referencer,
-            );
+            return ctx.resolveCheckerType(propertyType, typeNode);
         } catch (err) {
-            throw new ResolverError(
-                `Could not determine the keys on ${ctx.typeChecker.typeToString(declaration)}`,
+            throw ResolverUnsupportedError.wrap(
+                `Could not determine the keys on ${displayType(ctx.typeChecker, propertyType)}`,
                 typeNode,
-                { cause: err },
+                err,
             );
         }
     }

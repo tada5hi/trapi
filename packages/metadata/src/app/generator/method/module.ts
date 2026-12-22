@@ -7,7 +7,6 @@
  */
 
 import path from 'node:path';
-import { NodeBuilderFlags } from 'typescript';
 import type {
     ClassDeclaration,
     Identifier,
@@ -198,22 +197,18 @@ export class MethodGenerator {
     }
 
     private resolveReturnType(): Type {
-        let nodeType = this.node.type;
-
-        if (!nodeType) {
-            const { typeChecker } = this.current;
-            const signature = typeChecker.getSignatureFromDeclaration(this.node);
-
-            if (!signature) {
-                throw new GeneratorError({ message: 'Could not resolve method signature.' });
-            }
-
-            const implicitType = typeChecker.getReturnTypeOfSignature(signature);
-
-            nodeType = typeChecker.typeToTypeNode(implicitType, undefined, NodeBuilderFlags.NoTruncation) as TypeNode;
+        if (this.node.type) {
+            return new TypeNodeResolver(this.node.type, this.current).resolve();
         }
 
-        return new TypeNodeResolver(nodeType, this.current).resolve();
+        const { typeChecker } = this.current;
+        const signature = typeChecker.getSignatureFromDeclaration(this.node);
+
+        if (!signature) {
+            throw new GeneratorError({ message: 'Could not resolve method signature.' });
+        }
+
+        return TypeNodeResolver.resolveType(typeChecker.getReturnTypeOfSignature(signature), this.current);
     }
 
     private buildParameters(

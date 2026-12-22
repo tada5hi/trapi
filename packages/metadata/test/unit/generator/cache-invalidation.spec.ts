@@ -16,9 +16,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MetadataGenerator, generateMetadata } from '../../../src';
+import { generateMetadata } from '../../../src';
 import type { MetadataGeneratorOptions } from '../../../src';
 import { CACHE_FILE_PREFIX } from '../../../src/adapters/cache/constants';
+import { MetadataGenerator } from '../../../src/app/generator/metadata/module';
 
 const decoratorEntry = [{
     cwd: path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..'),

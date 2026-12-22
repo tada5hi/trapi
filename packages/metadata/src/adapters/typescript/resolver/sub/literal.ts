@@ -8,17 +8,22 @@
 import {
     SyntaxKind,
     isFunctionTypeNode,
+    isLiteralExpression,
     isLiteralTypeNode,
     isParenthesizedTypeNode,
 } from 'typescript';
 import type {
-    LiteralExpression,
     LiteralTypeNode,
-    StringLiteralType,
     TypeNode,
 } from 'typescript';
+import {
+    displayType,
+    getReferencerType,
+    isStringLiteralType,
+    isUnionType,
+} from '../../checker';
 import { TypeName } from '@trapi/core';
-import { ResolverError } from '../../../../core/error/resolver';
+import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type {
     AnyType,
     EnumType,
@@ -52,21 +57,19 @@ export function resolveLiteralType(
     }
 
     if (typeNode.kind === SyntaxKind.TemplateLiteralType) {
-        const type = ctx.typeChecker.getTypeFromTypeNode(ctx.referencer || typeNode);
+        const type = getReferencerType(ctx.typeChecker, ctx.referencer || typeNode);
 
-        const matchesTypes = type.isUnion() && type.types.every((t) => t.isStringLiteral());
+        const members = isUnionType(type) ? type.types.filter((t) => isStringLiteralType(t)) : [];
 
-        if (matchesTypes) {
+        if (isUnionType(type) && members.length === type.types.length) {
             return {
                 typeName: TypeName.ENUM,
-                members: type.types.map(
-                    (t) => (t as StringLiteralType).value,
-                ),
+                members: members.map((t) => t.value),
             } as EnumType;
         }
 
-        throw new ResolverError(
-            `Could not resolve type: ${ctx.typeChecker.typeToString(ctx.typeChecker.getTypeFromTypeNode(typeNode), typeNode)}`,
+        throw new ResolverUnsupportedError(
+            `Could not resolve type: ${displayType(ctx.typeChecker, ctx.typeChecker.getTypeFromTypeNode(typeNode), typeNode)}`,
             typeNode,
         );
     }
@@ -115,10 +118,10 @@ export function getLiteralValue(typeNode: LiteralTypeNode): string | number | bo
 
             break;
         default:
-            if (Object.prototype.hasOwnProperty.call(typeNode.literal, 'text')) {
-                value = (typeNode.literal as LiteralExpression).text;
+            if (isLiteralExpression(typeNode.literal)) {
+                value = typeNode.literal.text;
             } else {
-                throw new ResolverError(
+                throw new ResolverUnsupportedError(
                     `Couldn't resolve literal node: ${typeNode.literal.getText()}`,
                     typeNode.literal,
                 );

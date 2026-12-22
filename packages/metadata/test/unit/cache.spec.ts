@@ -15,14 +15,10 @@ import {
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import {
-    CACHE_SCHEMA_VERSION,
-    CacheClient,
-    composeCacheKey,
-    hashCompilerOptions,
-    hashRegistry,
-} from '../../src';
-import type { CacheData } from '../../src';
+import { CacheClient } from '../../src/adapters/cache/client';
+import { CACHE_SCHEMA_VERSION } from '../../src/adapters/cache/constants';
+import type { CacheData } from '../../src/adapters/cache/types';
+import { composeCacheKey, hashCompilerOptions, hashRegistry } from '../../src/adapters/cache/utils';
 import { createRegistry } from '@trapi/core';
 
 function uniqueDir(label: string): string {

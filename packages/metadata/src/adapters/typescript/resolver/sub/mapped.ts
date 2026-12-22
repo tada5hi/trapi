@@ -6,28 +6,25 @@
  */
 
 import {
-    NodeBuilderFlags,
     SymbolFlags,
     SyntaxKind,
-    factory,
     isMappedTypeNode,
     isParameter,
     isPropertyDeclaration,
     isPropertySignature,
 } from 'typescript';
 import type {
-    Declaration,
     ParameterDeclaration,
     PropertyDeclaration,
     PropertySignature,
     Symbol as TsSymbol,
     TypeNode,
 } from 'typescript';
+import { getReferencerType, getSymbolDeclaration } from '../../checker';
 import { JSDocTagName } from '../../js-doc';
 import { TypeName } from '@trapi/core';
 import type { ResolverProperty, Type } from '@trapi/core';
-import type { SubResolverContext } from '../types';
-import { toTypeNodeOrFail } from '../utils';
+import type { OverrideToken, SubResolverContext } from '../types';
 
 export function resolveMappedType(
     typeNode: TypeNode,
@@ -37,11 +34,11 @@ export function resolveMappedType(
         return undefined;
     }
 
-    const type = ctx.typeChecker.getTypeFromTypeNode(ctx.referencer);
+    const type = getReferencerType(ctx.typeChecker, ctx.referencer);
     const mappedTypeNode = typeNode;
     const { typeChecker } = ctx;
 
-    const getDeclaration = (prop: TsSymbol) => prop.declarations && (prop.declarations[0] as Declaration | undefined);
+    const getDeclaration = (prop: TsSymbol) => getSymbolDeclaration(prop);
 
     const isIgnored = (prop: TsSymbol) => {
         const declaration = getDeclaration(prop);
@@ -71,8 +68,8 @@ export function resolveMappedType(
                 undefined;
 
             // Normalize +? (PlusToken) to ? (QuestionToken) so property helpers treat it as optional
-            const overrideToken = mappedTypeNode.questionToken?.kind === SyntaxKind.PlusToken ?
-                factory.createToken(SyntaxKind.QuestionToken) :
+            const overrideToken: OverrideToken | undefined = mappedTypeNode.questionToken?.kind === SyntaxKind.PlusToken ?
+                { kind: SyntaxKind.QuestionToken } :
                 mappedTypeNode.questionToken;
 
             if (declaration && isPropertySignature(declaration)) {
@@ -84,13 +81,6 @@ export function resolveMappedType(
             }
 
             let required = (property.flags & SymbolFlags.Optional) === 0;
-
-            const typeNode2 = toTypeNodeOrFail(
-                typeChecker,
-                typeChecker.getTypeOfSymbolAtLocation(property, typeNode),
-                undefined,
-                NodeBuilderFlags.NoTruncation,
-            );
 
             if (mappedTypeNode.questionToken && mappedTypeNode.questionToken.kind === SyntaxKind.MinusToken) {
                 required = true;
@@ -108,7 +98,7 @@ export function resolveMappedType(
                 name: property.getName(),
                 required,
                 deprecated: false,
-                type: ctx.resolveType(typeNode2, typeNode, ctx.context, ctx.referencer),
+                type: ctx.resolveCheckerType(typeChecker.getTypeOfSymbolAtLocation(property, typeNode), typeNode),
                 validators: {},
             };
         });

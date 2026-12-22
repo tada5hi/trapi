@@ -8,7 +8,7 @@
 import type { EnumDeclaration, EnumMember, TypeChecker } from 'typescript';
 import { JSDocTagName, hasJSDocTag } from '../../js-doc';
 import { TypeName } from '@trapi/core';
-import { ResolverError } from '../../../../core/error/resolver';
+import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type {
     RefEnumType,
     RefObjectType,
@@ -28,6 +28,12 @@ export class ReferenceResolver extends ResolverBase {
     }
 
     public merge(referenceTypes: ReferenceType[]): ReferenceType {
+        // A symbol whose declarations are all of a kind no reference is
+        // built from, e.g. a class of a library that is also a variable.
+        if (referenceTypes.length === 0) {
+            throw new ResolverUnsupportedError('The type has no declaration that can be resolved.');
+        }
+
         if (referenceTypes.length === 1) {
             return referenceTypes[0]!;
         }
@@ -44,7 +50,7 @@ export class ReferenceResolver extends ResolverBase {
             return this.mergeManyRefObjects(referenceTypes as RefObjectType[]);
         }
 
-        throw new ResolverError(
+        throw new ResolverUnsupportedError(
             `These resolved type merge rules are not defined: ${JSON.stringify(referenceTypes)}`,
         );
     }

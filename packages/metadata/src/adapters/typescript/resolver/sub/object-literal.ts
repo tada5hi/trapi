@@ -27,7 +27,7 @@ import {
 } from '../../js-doc';
 import { getDeclarationValidators } from '../../validator';
 import { TypeName, isStringType  } from '@trapi/core';
-import { ResolverError } from '../../../../core/error/resolver';
+import { ResolverUnsupportedError } from '../../../../core/error/resolver-unsupported';
 import type {
     NestedObjectLiteralType,
     ResolverProperty,
@@ -44,10 +44,10 @@ export function resolveObjectLiteralType(
     }
 
     const properties: ResolverProperty[] = typeNode.members
-        .filter((member) => isPropertySignature(member))
-        .reduce((res, propertySignature: PropertySignature) => {
+        .filter((member): member is PropertySignature => isPropertySignature(member) && !ctx.isOverridden(member))
+        .reduce((res, propertySignature) => {
             if (!propertySignature.type) {
-                throw new ResolverError('No valid type found for property declaration.', propertySignature);
+                throw new ResolverUnsupportedError('No valid type found for property declaration.', propertySignature);
             }
 
             const type = ctx.resolveType(
@@ -86,7 +86,7 @@ export function resolveObjectLiteralType(
         );
 
         if (!isStringType(indexType)) {
-            throw new ResolverError('Only string indexes are supported.', typeNode);
+            throw new ResolverUnsupportedError('Only string indexes are supported.', typeNode);
         }
 
         additionalType = ctx.resolveType(

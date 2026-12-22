@@ -5,7 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { SyntaxKind, isImportSpecifier } from 'typescript';
+import { SyntaxKind, isImportSpecifier, isLiteralExpression } from 'typescript';
 import type {
     ArrayLiteralExpression,
     Declaration,
@@ -24,7 +24,7 @@ import type {
 } from 'typescript';
 import { MetadataError } from '../../core/error';
 import type { Type } from '@trapi/core';
-import { hasOwnProperty } from '../../core/utils/object';
+import { getSymbolDeclaration, getSymbolValueDeclaration } from './checker';
 
 export function getInitializerValue(
     initializer?: Expression,
@@ -130,7 +130,9 @@ export function getInitializerValue(
                 typeof initializer.parent === 'undefined' ||
                 typeof typeChecker === 'undefined'
             ) {
-                if (hasOwnProperty(initializer, 'text')) {
+                // Not a property check: the text of an identifier is its
+                // name, not a value.
+                if (isLiteralExpression(initializer)) {
                     return initializer.text;
                 }
 
@@ -166,7 +168,7 @@ export function getInitializerValue(
             return getInitializerValue(
                 // An `ImportSpecifier` is a Node, not an Expression; the case
                 // that receives it casts it back.
-                (extractInitializer(symbol.valueDeclaration) || extractImportSpecifier(symbol)) as Expression | undefined,
+                (extractInitializer(getSymbolValueDeclaration(symbol)) || extractImportSpecifier(symbol)) as Expression | undefined,
                 typeChecker,
             );
         }
@@ -175,14 +177,14 @@ export function getInitializerValue(
 
 export const hasInitializer = (
     node: Node,
-): node is HasInitializer => Object.prototype.hasOwnProperty.call(node, 'initializer');
+): node is HasInitializer => 'initializer' in node;
 const extractInitializer = (
     valueDeclaration?: Declaration,
 ) => (valueDeclaration && hasInitializer(valueDeclaration) && (valueDeclaration.initializer as Expression)) || undefined;
 const extractImportSpecifier = (
     symbol?: TsSymbol,
 ) => {
-    const declaration = symbol?.declarations?.[0];
+    const declaration = getSymbolDeclaration(symbol);
 
     return declaration && isImportSpecifier(declaration) ? declaration : undefined;
 };

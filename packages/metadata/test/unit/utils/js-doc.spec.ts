@@ -12,15 +12,15 @@ import type {
     Node,
     NodeArray,
 } from 'typescript';
+import { JSDocTagName } from '../../../src/adapters/typescript/js-doc/constants';
 import {
-    JSDocTagName,
     getJSDoc,
     getJSDocDescription,
     getJSDocTagComment,
     getJSDocTagNames,
     getJSDocTags,
     hasJSDocTag,
-} from '../../../src';
+} from '../../../src/adapters/typescript/js-doc/module';
 
 describe('src/utils/js-doc.ts', () => {
     const tags : NodeArray<JSDocTag> = [

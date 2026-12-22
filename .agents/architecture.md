@@ -71,6 +71,8 @@ The resolver handles TypeScript type constructs:
 - **Utility types — explicit handling**: `Partial`, `Required`, `Readonly`, `Pick`, `Omit`, `Record`, `NonNullable`.
 - **Utility types — checker-delegated**: `Extract`, `Exclude`, `ReturnType`, `Parameters`, `Awaited`, `InstanceType`, `ConstructorParameters` (the resolver lets the compiler compute the type, then walks the result).
 
+**Checker types are resolved without a type node.** Where only the checker knows a type, it is taken apart by flags, members and type arguments, and a named type is followed to its declarations; the node builder's synthesized output is never resolved or handed to a checker method. A generic that refers to itself with a grown type argument ends in `any` by rule, not at the depth limit. See [type-first resolution](topics/type-first-resolution.md).
+
 ## Decorator System (v2)
 
 Presets declare **handlers** that match against a decorator name and mutate a **draft**:

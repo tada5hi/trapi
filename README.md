@@ -62,7 +62,7 @@ npm install --save-dev @trapi/metadata @trapi/swagger @trapi/preset-decorators-e
 
 The framework's runtime decorators belong to your application. Use `@trapi/preset-typescript-rest` for `typescript-rest`, or define a mapping for another decorator library (then also install `@trapi/core`, which supplies the authoring helpers).
 
-All packages are ESM-only: their `exports` provide an `import` condition and no `require` condition. `@trapi/metadata` uses your project's `typescript` (peer range `>=7.1.2`) instead of bundling one. `@trapi/swagger` and `@trapi/cli` declare `node >= 24` in `engines`; `@trapi/core`, `@trapi/metadata` and the presets declare no engine range, and the metadata installation guide lists Node 22 or later. Contributor tooling requires Node 24.11+ on the 24.x line or Node 26+.
+All packages are ESM-only: their `exports` provide an `import` condition and no `require` condition. `@trapi/metadata` uses your project's `typescript` (peer range `>=7.1.2`) instead of bundling one. All packages need Node 24 or later: `@trapi/metadata`, `@trapi/swagger` and `@trapi/cli` declare it in `engines`, `@trapi/core` and the presets get the requirement from a dependency of `@trapi/core`. Contributor tooling requires Node 24.11+ on the 24.x line or Node 26+.
 
 ## Usage
 

@@ -205,6 +205,7 @@ box(): Box<User> { /* ... */ }
 | --- | --- | --- |
 | `Page<User>` as an inferred return type | `Pageany` | `PageUser` |
 | `Page<Post>` inside a `Post` that refers to it | `Page<Post>`, without properties | `PagePost` |
+| `V1.Item` of a namespace as an inferred return type | `Item` | `V1.Item` |
 
 **Descriptions and defaults are kept** on types that are written out in place. `Partial<User>` and `Omit<User, 'id'>` now carry the comments and default values of the properties of `User`, inherited ones included.
 

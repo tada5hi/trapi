@@ -219,7 +219,7 @@ entryPoint: ['src/controllers/**/*.ts', 'src/routes/**/*.ts']
 entryPoint: { cwd: 'packages/api', pattern: 'src/**/*.controller.ts' }
 ```
 
-The TypeScript program contains the entry files and everything they import, including declaration files from `node_modules`. `ignore` and `allow` filter that whole set, so a pattern has to match absolute paths:
+The TypeScript program contains the entry files and everything they import, including declaration files from `node_modules`. Those are used for types only. To also find controllers in one, select it as an entry point or match it with `allow`. `ignore` and `allow` filter that whole set, so a pattern has to match absolute paths:
 
 ```typescript
 await generateMetadata({

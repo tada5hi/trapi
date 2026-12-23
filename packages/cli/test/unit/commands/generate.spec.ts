@@ -5,6 +5,7 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import fs from 'node:fs/promises';
@@ -198,6 +199,19 @@ describe('runTargets', () => {
         expect(generateMetadataMock).toHaveBeenCalledTimes(2);
         expect(generateMetadataMock.mock.calls.map(([options]) => options.entryPoint))
             .toEqual(['a/**/*.ts', 'b/**/*.ts']);
+    });
+
+    it('reports the path of an output before it is written', async () => {
+        const written: [string, boolean][] = [];
+
+        await runTargets([{ ...makeTarget('a/**/*.ts', 'a'), output: { path: path.join(dir, 'a.yml') } }], logger, {
+            onWrite: (filePath) => {
+                written.push([filePath, existsSync(filePath)]);
+            },
+        });
+
+        expect(written).toEqual([[path.join(dir, 'a.yaml'), false]]);
+        expect(existsSync(path.join(dir, 'a.yaml'))).toBe(true);
     });
 
     it('leaves earlier targets written when a later transform throws', async () => {

@@ -21,6 +21,8 @@ export type GenerateArgs = Record<string, unknown>;
 export type GenerateOptions = {
     /** Read the config file again instead of from the module cache. */
     freshConfig?: boolean;
+    /** Called with the path of an output file before it is written. */
+    onWrite?: (filePath: string) => void;
 };
 
 export type GenerateResult = {

@@ -56,8 +56,9 @@ export function defineCLIWatchCommand() {
                     logger.debug(`watch root: ${root}`);
                 }
 
-                // Output paths from the most recent run; ignored by the watcher
-                // so we don't loop on our own writes.
+                // Output paths of all runs; ignored by the watcher so we don't
+                // loop on our own writes. Each is added before it is written, as
+                // a later target can still fail the run.
                 const knownOutputs = new Set<string>();
 
                 let running = false;
@@ -71,13 +72,10 @@ export function defineCLIWatchCommand() {
                     }
 
                     try {
-                        const results = await runGenerate(args, logger, { freshConfig: true });
-
-                        knownOutputs.clear();
-
-                        for (const r of results) {
-                            knownOutputs.add(r.output.path);
-                        }
+                        await runGenerate(args, logger, {
+                            freshConfig: true,
+                            onWrite: (filePath) => knownOutputs.add(filePath),
+                        });
                     } catch (err) {
                         logger.error((err instanceof Error) ? err.message : String(err));
                     } finally {

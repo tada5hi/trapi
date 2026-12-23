@@ -40,7 +40,11 @@ describe('trapi watch', () => {
 
         watcher = Object.assign(new EventEmitter(), { close: async () => {} });
         vi.mocked(watch).mockReturnValue(watcher as unknown as ReturnType<typeof watch>);
-        vi.mocked(runGenerate).mockResolvedValue([{ output: { path: OUTPUT_PATH } }] as Awaited<ReturnType<typeof runGenerate>>);
+        vi.mocked(runGenerate).mockImplementation(async (_args, _logger, options) => {
+            options?.onWrite?.(OUTPUT_PATH);
+
+            return [];
+        });
 
         const before = new Set(process.listeners('SIGTERM'));
 
@@ -59,6 +63,7 @@ describe('trapi watch', () => {
             .filter((listener) => !before.has(listener))
             .forEach((listener) => {
                 process.off('SIGTERM', listener);
+                process.off('SIGINT', listener);
                 listener('SIGTERM');
             });
     });
@@ -72,7 +77,26 @@ describe('trapi watch', () => {
 
     it('forwards the backend and reads the config again for every run', () => {
         expect(vi.mocked(watch).mock.calls[0]![1]).toMatchObject({ backend: 'polling', atomic: true });
-        expect(vi.mocked(runGenerate).mock.calls[0]![2]).toEqual({ freshConfig: true });
+        expect(vi.mocked(runGenerate).mock.calls[0]![2]).toMatchObject({ freshConfig: true });
+    });
+
+    it('ignores an output that is written before the run fails', async () => {
+        const output = path.join(os.tmpdir(), 'other.json');
+
+        vi.mocked(runGenerate).mockImplementationOnce(async (_args, _logger, options) => {
+            options!.onWrite!(output);
+            watcher.emit('all', 'add', output);
+
+            throw new Error('a later target failed');
+        });
+
+        watcher.emit('all', 'change', path.resolve('src/controller.ts'));
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(runGenerate).toHaveBeenCalledTimes(2);
+
+        watcher.emit('all', 'change', output);
+        await vi.advanceTimersByTimeAsync(1_000);
+        expect(runGenerate).toHaveBeenCalledTimes(2);
     });
 
     it('runs again for a changed source, but not for its own output', async () => {

@@ -7,6 +7,7 @@
 
 import path from 'node:path';
 import type { Metadata } from '@trapi/core';
+import { createRegistry, parameter, parameterJsDoc } from '@trapi/core';
 import { 
     beforeAll, 
     describe, 
@@ -26,6 +27,24 @@ describe('Parameter.decorator', () => {
             },
             cache: false,
             preset: '@trapi/preset-decorators-express',
+            registry: createRegistry({
+                parameters: [
+                    parameter({
+                        match: { name: 'Marker', on: 'parameter' },
+                        apply: (_ctx, draft) => {
+                            draft.description = 'marked';
+                        },
+                    }),
+                ],
+                parameterJsDoc: [
+                    parameterJsDoc({
+                        match: { tag: 'fromBody' },
+                        apply: (_ctx, draft) => {
+                            draft.in = 'body';
+                        },
+                    }),
+                ],
+            }),
         });
     });
 
@@ -40,6 +59,21 @@ describe('Parameter.decorator', () => {
             ['name', 'Query'],
         ]);
         expect(decoratorsOf('create')).toEqual([['_body', 'Body']]);
+    });
+
+    it('should name the last decorator that set the location, even to the same one', () => {
+        expect(decoratorsOf('repeated')).toEqual([['x-second', 'Headers']]);
+    });
+
+    it('should not name a decorator that leaves the location alone', () => {
+        expect(decoratorsOf('marked')).toEqual([['q', 'Query']]);
+    });
+
+    it('should have no name if a JSDoc handler set the location', () => {
+        const [method] = metadata.controllers[0]!.methods.filter(({ name }) => name === 'overridden');
+
+        expect(method!.parameters.map((item) => item.in)).toEqual(['body']);
+        expect(method!.parameters[0]).not.toHaveProperty('decorator');
     });
 
     it('should have no name for an argument without a decorator', () => {

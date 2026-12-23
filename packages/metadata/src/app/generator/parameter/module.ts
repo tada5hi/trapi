@@ -96,20 +96,23 @@ export class ParameterGenerator implements IParameterGenerator {
 
         const options = this.applyOptions(parameterName);
 
-        let location = draft.in;
+        const isLocationSet = trackLocation(draft);
 
         applyDecoratorHandlers(this.parameter, this.current.registry.parameters, draft, {
             ...options,
             onMatchedDecorator: (source) => {
-                if (!(draft.in !== location)) {
-                    return;
+                if (isLocationSet()) {
+                    this.decorator = source.name;
                 }
-
-                location = draft.in;
-                this.decorator = source.name;
             },
         });
         applyJsDocHandlers(this.parameter, this.current.registry.parameterJsDoc, draft, options);
+
+        // JSDoc handlers override decorators: the location is not the one the
+        // decorator set any more.
+        if (isLocationSet()) {
+            this.decorator = undefined;
+        }
 
         // A context parameter (framework request/response/next objects) produces
         // no OpenAPI parameter. Stop before resolving its type: resolution
@@ -467,4 +470,31 @@ export class ParameterGenerator implements IParameterGenerator {
                 undefined,
         };
     }
+}
+
+/**
+ * Tells whether `in` of a draft was assigned since the last call. Comparing
+ * its value would miss a handler that sets the one it already has.
+ */
+function trackLocation(draft: ParameterDraft): () => boolean {
+    let location = draft.in;
+    let isSet = false;
+
+    Object.defineProperty(draft, 'in', {
+        configurable: true,
+        enumerable: true,
+        get: () => location,
+        set: (value: ParameterDraft['in']) => {
+            location = value;
+            isSet = true;
+        },
+    });
+
+    return () => {
+        const result = isSet;
+
+        isSet = false;
+
+        return result;
+    };
 }

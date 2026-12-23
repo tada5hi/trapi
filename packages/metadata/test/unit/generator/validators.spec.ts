@@ -65,6 +65,7 @@ describe('JSDoc validator tags', () => {
             count: { isInt: { value: undefined, message: undefined } },
             tags: { uniqueItems: { value: true, message: undefined } },
             slug: {},
+            outOfRange: {},
             malformed: { maxLength: { value: 5, message: undefined } },
             plain: {},
         });

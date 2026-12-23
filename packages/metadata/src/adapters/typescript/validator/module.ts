@@ -83,10 +83,11 @@ function buildValidator({ name, text }: ValidatorTag): Validator {
         case ValidatorName.MIN_LENGTH:
         case ValidatorName.MAX_LENGTH: {
             const parsed = Number(value);
+            const isCount = name !== ValidatorName.MINIMUM && name !== ValidatorName.MAXIMUM;
 
-            if (!value || !Number.isFinite(parsed)) {
+            if (!value || !Number.isFinite(parsed) || (isCount && (parsed < 0 || !Number.isSafeInteger(parsed)))) {
                 throw new ValidatorError({
-                    message: `@${name} validator expects a numeric value, got '${value}'.`,
+                    message: `@${name} validator expects a ${isCount ? 'non-negative integer' : 'numeric value'}, got '${value}'.`,
                     code: ValidatorErrorCode.EXPECTED_NUMBER,
                 });
             }

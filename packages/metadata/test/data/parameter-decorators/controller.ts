@@ -9,10 +9,14 @@ import {
     Body,
     Controller,
     Get,
+    Header,
+    Headers,
     Post,
     Query,
     Request,
 } from '../_stubs';
+
+declare function Marker(): any;
 
 @Controller('/parameter-decorators')
 export class ParameterDecoratorsController {
@@ -27,6 +31,18 @@ export class ParameterDecoratorsController {
 
     @Post('/create')
     public create(@Body() _body: { name: string }): void {}
+
+    @Get('/repeated')
+    public repeated(@Header('x-first') @Headers('x-second') _value: string): void {}
+
+    @Get('/marked')
+    public marked(@Query('q') @Marker() _value: string): void {}
+
+    @Post('/overridden')
+    public overridden(
+        /** @fromBody */
+        @Query('q') _value: string,
+    ): void {}
 
     @Post('/plain')
     public plain(_body: { name: string }): void {}

@@ -35,6 +35,11 @@ type ApproveBody = {
      * @maxLength 5
      */
     malformed: string;
+    /**
+     * @minLength -1
+     * @maxLength 2.5
+     */
+    outOfRange: string;
     plain: string;
 };
 

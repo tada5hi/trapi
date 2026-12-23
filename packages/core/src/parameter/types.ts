@@ -12,6 +12,12 @@ import type { CollectionFormat, ParameterSource } from './constants';
 
 export type Parameter = {
     parameterName: string;
+    /**
+     * Name of the decorator that decided where the parameter is read from
+     * (`in`), as written in the source. Unset if there is none: an argument
+     * without a decorator, or a parameter a method handler contributed.
+     */
+    decorator?: string;
     description: string;
     in: `${ParameterSource}`;
     name: string;

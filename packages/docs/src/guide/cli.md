@@ -172,13 +172,20 @@ Run `trapi generate --help` to render the same list against the installed versio
 
 ### watch
 
-Re-run `generate` whenever source files or the config change. Accepts the same flags as `trapi generate`, plus `--clear` to reset the console between runs.
+Re-run `generate` whenever source files or the config change. Accepts the same flags as `trapi generate`, plus:
+
+| Flag | Description | Default |
+| --- | --- | --- |
+| `--clear` | Clear the console between runs. | `false` |
+| `--backend` | How changes are detected: `auto` \| `polling`. Use `polling` on network drives and container mounts, where the system does not deliver notifications. | `auto` |
 
 ```bash
 trapi watch --entry-point 'src/**/*.ts' --preset @trapi/preset-decorators-express
 ```
 
 The watcher uses [chokidar](https://github.com/paulmillr/chokidar) — atomic writes from editors are handled, and the CLI's own output files are excluded from triggering re-runs.
+
+A TypeScript config (`.ts`, `.mts`, `.cts`) and the TypeScript files it imports are read again for every run. A JavaScript config or import can stay cached by Node.js (always for `.mjs`, `.cjs` and `.js` in a package with `"type": "module"`), so restart after changing one.
 
 A [`swagger.transform`](#post-processing-the-document) that throws is logged and watching continues rather than exiting, so a failing assertion is fixed on the next change. Note that a transform which itself writes files under a watched root will retrigger the watcher.
 

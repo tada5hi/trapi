@@ -30,6 +30,7 @@ export type MetadataGenerateOptions = {
     entryPoint: EntryPoint;
     ignore?: string[];
     allow?: string[];
+    normalizeUnicode?: boolean;
     cache?: string | boolean | Partial<CacheOptions>;
     preset?: string | Preset;
     registry?: Registry;
@@ -64,11 +65,16 @@ ignore: ['**/node_modules/**', '**/*.spec.ts']
 
 ### allow
 
-Explicit allowlist. Any file that does not match `allow` is discarded.
+Glob patterns that re-admit files matched by `ignore`. They do not restrict anything on their own.
 
 ```typescript
+ignore: ['**/generated/**'],
 allow: ['**/*.controller.ts']
 ```
+
+### normalizeUnicode
+
+Compare `ignore` and `allow` with the file paths in Unicode NFC, so that a composed `é` in a pattern matches a decomposed one in a file name. Default: `false`, as some file systems tell such names apart.
 
 ### cache
 

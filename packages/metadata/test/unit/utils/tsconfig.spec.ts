@@ -84,6 +84,9 @@ describe('resolveCompilerOptions', () => {
         expect(error.message).toMatch(/--target/);
         expect(error.message).toMatch(/unknownOption/);
         expect(error.message).not.toMatch(/No inputs were found/);
+        // Where the errors are, one per line.
+        expect(error.message).toMatch(/tsconfig\.multiple\.json\(\d+,\d+\): error TS\d+: .*--target/);
+        expect(error.message).toMatch(/tsconfig\.multiple\.json\(\d+,\d+\): error TS\d+: .*unknownOption/);
     });
 
     it.each([

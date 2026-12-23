@@ -6,7 +6,9 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import { NotFoundError, readAsModule } from 'locter';
+import path from 'node:path';
+import process from 'node:process';
+import { NotFoundError, readAsModule, resolveModule } from 'locter';
 import { isObject } from 'smob';
 import type {
     AnyDecoratorHandler,
@@ -320,14 +322,19 @@ function stripOrigins(tagged: TaggedRegistry): Registry {
  * Resolve a preset by string identifier (npm package, relative path, etc.) and
  * return the v2 Preset object. Looks for a `preset` named export, then the
  * default export, then the module itself.
+ *
+ * A package is looked up from `process.cwd()` first, so that a preset only the
+ * consuming project has installed is found, then from this installation.
  */
 export async function resolvePresetByName(input: string): Promise<Preset> {
     const lookupPaths = generatePresetLookupPaths(input);
     let lastError: unknown;
 
     for (const lookupPath of lookupPaths) {
+        const modulePath = await resolvePresetPackage(lookupPath);
+
         try {
-            const moduleExport = await readAsModule(lookupPath) as Record<string, unknown>;
+            const moduleExport = await readAsModule(modulePath ?? lookupPath) as Record<string, unknown>;
 
             const candidates: unknown[] = [
                 (moduleExport as { preset?: unknown }).preset,
@@ -341,7 +348,9 @@ export async function resolvePresetByName(input: string): Promise<Preset> {
                 }
             }
         } catch (e) {
-            if (!isModuleNotFoundError(e)) {
+            // A module that was located but does not load is broken, even if
+            // what it misses is another module.
+            if (modulePath || !isModuleNotFoundError(e)) {
                 throw new CoreError({
                     message: (e instanceof Error) ?
                         `Preset '${input}' failed to load: ${e.message}` :
@@ -360,6 +369,27 @@ export async function resolvePresetByName(input: string): Promise<Preset> {
         code: CoreErrorCode.PRESET_NOT_FOUND,
         cause: lastError,
     });
+}
+
+/**
+ * The file of a package, `undefined` for a path and for a package that is
+ * installed neither for the working directory nor for this module.
+ */
+async function resolvePresetPackage(lookupPath: string): Promise<string | undefined> {
+    if (path.isAbsolute(lookupPath) || lookupPath.startsWith('.')) {
+        return undefined;
+    }
+
+    for (const base of [{ cwd: process.cwd() }, { parentURL: import.meta.url }]) {
+        try {
+            return await resolveModule(lookupPath, base);
+        } catch {
+            // Not installed there, or not a package at all (`node:events`, a
+            // URL). Loading it by name tells which.
+        }
+    }
+
+    return undefined;
 }
 
 const MODULE_NOT_FOUND_CODES = new Set([

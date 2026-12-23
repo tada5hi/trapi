@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { formatDiagnostics } from 'typescript/sync';
 import type { API, CompilerOptions, Diagnostic } from 'typescript/sync';
 import { ConfigError } from '../../../core/error/config';
 import { ConfigErrorCode } from '../../../core/error/config-codes';
@@ -62,7 +63,7 @@ export function resolveCompilerOptions(
 
     if (errors.length > 0) {
         throw new ConfigError({
-            message: `${label} is invalid: ${errors.map((error) => error.text).join(' ')}`,
+            message: `${label} is invalid:\n${formatDiagnostics(errors, api).trimEnd()}`,
             code: ConfigErrorCode.TSCONFIG_INVALID,
         });
     }

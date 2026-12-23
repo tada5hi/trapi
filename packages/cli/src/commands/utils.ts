@@ -1,3 +1,4 @@
+import { WatchBackend } from './constants';
 import type { ResolvedOutput } from './types';
 /* eslint-disable unicorn/prefer-error-is-error -- Keep compatibility with the published Node.js runtime requirement. */
 /*
@@ -9,11 +10,13 @@ import type { ResolvedOutput } from './types';
 
 import path from 'node:path';
 import process from 'node:process';
+import type { ChokidarOptions } from 'chokidar';
 import { DocumentFormat, Version } from '@trapi/swagger';
 import { CLIUserError } from '../logger.ts';
 
 export const VERSION_VALUES = Object.values(Version);
 export const FORMAT_VALUES = Object.values(DocumentFormat);
+export const WATCH_BACKEND_VALUES = Object.values(WatchBackend);
 
 export function normalizeVersion(input: string): `${Version}` {
     const value = input.startsWith('v') ? input : `v${input}`;
@@ -69,7 +72,9 @@ export function splitOutputPath(
     })();
 
     const ext = path.extname(absolutePath);
-    const baseName = path.basename(absolutePath, ext);
+    // `saveSwagger` drops a format suffix of the name as well, so
+    // `openapi.json.yaml` is written to `openapi.yaml`.
+    const baseName = path.basename(absolutePath, ext).replace(/\.(json|ya?ml)$/i, '');
 
     return {
         cwd: path.dirname(absolutePath),
@@ -121,6 +126,27 @@ export function parseStrict(input: string | undefined): boolean | 'throw' | unde
     }
 
     throw new CLIUserError(`Unknown --strict value "${input}". Use "true", "false", or "throw".`);
+}
+
+export function parseWatchBackend(input: string): WatchBackend {
+    if (!(WATCH_BACKEND_VALUES as string[]).includes(input)) {
+        throw new CLIUserError(
+            `Unknown watch backend "${input}". Supported: ${WATCH_BACKEND_VALUES.join(', ')}.`,
+        );
+    }
+
+    return input as WatchBackend;
+}
+
+export function buildWatchOptions(backend: WatchBackend): ChokidarOptions {
+    return {
+        backend,
+        ignoreInitial: true,
+        // An editor that saves by replacing the file is one change. Chokidar
+        // turns this off for polling unless it is set.
+        atomic: true,
+        awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 50 },
+    };
 }
 
 export function parseSecurityDefinitions(input: string | undefined): Record<string, unknown> | undefined {

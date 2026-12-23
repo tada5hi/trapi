@@ -107,7 +107,7 @@ A change to the type resolver or to the access to the compiler has to keep these
 - **Parity corpus** (`resolver/parity.spec.ts`): every fixture method in `test/data/parity/` against its recorded result in `test/parity/expected.json`. After an intended change, run the spec with `UPDATE_PARITY=1` and review the difference. See [type-first resolution](topics/type-first-resolution.md).
 - **Order independence** (`resolver/order-independence.spec.ts`): every finite input of the corpus gives the same type alone and after all other methods of its fixture, in both orders. A named type is cached, so its content must not depend on what reached it first.
 - **Lifecycle** (`generator/lifecycle.spec.ts`): the compiler process ends after success, an error and a crash, and a crash is reported instead of giving an incomplete result.
-- **Request budget** (`generator/request-budget.spec.ts`): an upper limit for the requests to the compiler process per fixture. Requests decide the duration of a run and, unlike time, are the same on every machine. If it fails, look for a question that is asked per node instead of together; see [TypeScript API](topics/typescript-api.md#cost).
+- **Request budget** (`generator/request-budget.spec.ts`): an upper limit for the requests to the compiler process per fixture. Requests decide the duration of a run and, unlike time, are the same on every machine. It also limits the source files whose syntax tree is fetched; more of them means that dependency declaration files are read as trees. If it fails, look for a question that is asked per node instead of together; see [TypeScript API](topics/typescript-api.md#cost).
 
 ## Assertion Conventions
 

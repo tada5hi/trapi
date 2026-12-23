@@ -143,4 +143,35 @@ describe('loadConfig', () => {
         await fs.writeFile(path.join(dir, 'package.json'), '{ this is not json');
         await expect(loadConfig({ cwd: dir })).rejects.toBeInstanceOf(CLIUserError);
     });
+
+    it('reads a TypeScript config and its imports again when fresh', async () => {
+        const write = async (output: string, entryPoint: string) => {
+            await fs.writeFile(path.join(dir, 'helper.ts'), `export const entryPoint: string = '${entryPoint}';\n`);
+            await fs.writeFile(
+                path.join(dir, 'trapi.config.ts'),
+                `import { entryPoint } from './helper.ts';\nexport default { metadata: { entryPoint }, output: { path: '${output}' } };\n`,
+            );
+        };
+
+        await write('a.json', 'src/a.ts');
+        expect((await loadConfig({ cwd: dir, fresh: true })).entries).toEqual([
+            { metadata: { entryPoint: 'src/a.ts' }, output: { path: 'a.json' } },
+        ]);
+
+        await write('b.json', 'src/b.ts');
+        expect((await loadConfig({ cwd: dir, fresh: true })).entries).toEqual([
+            { metadata: { entryPoint: 'src/b.ts' }, output: { path: 'b.json' } },
+        ]);
+    });
+
+    it('reads a JSON config when fresh', async () => {
+        await fs.writeFile(
+            path.join(dir, 'trapi.config.json'),
+            JSON.stringify({ metadata: { entryPoint: 'src/api.ts' } }),
+        );
+
+        expect((await loadConfig({ cwd: dir, fresh: true })).entries).toEqual([
+            { metadata: { entryPoint: 'src/api.ts' } },
+        ]);
+    });
 });

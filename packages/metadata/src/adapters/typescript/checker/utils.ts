@@ -8,7 +8,6 @@
 import { isClassExpression, isIdentifier, isModuleDeclaration  } from 'typescript/ast';
 import {
     ElementFlags,
-    ObjectFlags,
     TypeFlags,
     TypeFormatFlags,
 } from 'typescript/sync';
@@ -20,9 +19,11 @@ import type {
 } from 'typescript/ast';
 import type {
     BigIntLiteralType,
+    BooleanLiteralType,
     Checker,
     InterfaceType,
     IntersectionType,
+    MappedType,
     NumberLiteralType,
     ObjectType,
     StringLiteralType,
@@ -139,8 +140,8 @@ export function isBigIntLiteralType(type: TsType): type is BigIntLiteralType {
     return hasTypeFlag(type, TypeFlags.BigIntLiteral);
 }
 
-export function isBooleanLiteralType(type: TsType): boolean {
-    return hasTypeFlag(type, TypeFlags.BooleanLiteral);
+export function isBooleanLiteralType(type: TsType): type is BooleanLiteralType {
+    return type.isBooleanLiteralType();
 }
 
 export function isObjectType(type: TsType): type is ObjectType {
@@ -148,15 +149,15 @@ export function isObjectType(type: TsType): type is ObjectType {
 }
 
 export function isTypeReference(type: TsType): type is TypeReference {
-    return isObjectType(type) && (type.objectFlags & ObjectFlags.Reference) !== 0;
+    return type.isTypeReference();
 }
 
 /**
  * A mapped type the checker has not resolved to its members: `{ [K in keyof
  * T]: … }` while `T` is a type parameter, or a mapped type without members.
  */
-export function isMappedType(type: TsType): boolean {
-    return isObjectType(type) && (type.objectFlags & ObjectFlags.Mapped) !== 0;
+export function isMappedType(type: TsType): type is MappedType {
+    return type.isMappedType();
 }
 
 export function isTupleType(typeChecker: Checker, type: TsType): type is TupleTypeReference {

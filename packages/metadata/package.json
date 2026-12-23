@@ -21,6 +21,7 @@
         "build:js": "tsdown",
         "build:types": "tsc -p tsconfig.build.json && tsc -p tsconfig.test.json",
         "test": "vitest --config ./test/vitest.config.ts --run",
+        "test:failed": "vitest --config ./test/vitest.config.ts --run --last-failed",
         "test:coverage": "vitest --config ./test/vitest.config.ts --run --coverage",
         "preblushOnly": "npm run build"
     },

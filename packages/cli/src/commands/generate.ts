@@ -1,5 +1,6 @@
 import type {
     GenerateArgs,
+    GenerateOptions,
     GenerateResult,
     Metadata,
     ResolvedTargets,
@@ -11,6 +12,7 @@ import type {
  * view the LICENSE file that was distributed with this source code.
  */
 
+import path from 'node:path';
 import process from 'node:process';
 import { defineCommand } from 'citty';
 import { isObject } from 'smob';
@@ -148,7 +150,7 @@ export function defineCLIGenerateCommand() {
     });
 }
 
-export async function resolveTargets(args: GenerateArgs): Promise<ResolvedTargets> {
+export async function resolveTargets(args: GenerateArgs, options: GenerateOptions = {}): Promise<ResolvedTargets> {
     const flags = parseFlags(args);
     const cwd = flags.cwd ?? process.cwd();
 
@@ -156,6 +158,7 @@ export async function resolveTargets(args: GenerateArgs): Promise<ResolvedTarget
         cwd,
         configPath: typeof args.config === 'string' ? args.config : undefined,
         disabled: args['no-config'] === true,
+        fresh: options.freshConfig,
     });
 
     const entries: TrapiConfigEntry[] = loaded.entries.length > 0 ? loaded.entries : [{}];
@@ -172,8 +175,9 @@ export async function resolveTargets(args: GenerateArgs): Promise<ResolvedTarget
 export async function runGenerate(
     args: GenerateArgs,
     logger = createLogger(),
+    options: GenerateOptions = {},
 ): Promise<GenerateResult[]> {
-    const resolved = await resolveTargets(args);
+    const resolved = await resolveTargets(args, options);
 
     if (resolved.configPath) {
         logger.debug(`loaded config from ${resolved.configPath}`);
@@ -184,7 +188,7 @@ export async function runGenerate(
     logger.debug(`resolved ${resolved.targets.length} target(s)`);
 
     const start = Date.now();
-    const results = await runTargets(resolved.targets, logger);
+    const results = await runTargets(resolved.targets, logger, options);
 
     logger.success(`done in ${Date.now() - start}ms`);
 
@@ -196,6 +200,7 @@ export async function runGenerate(
 export async function runTargets(
     targets: ResolvedTarget[],
     logger: ReturnType<typeof createLogger>,
+    options: GenerateOptions = {},
 ): Promise<GenerateResult[]> {
     const cache = new Map<string, Metadata>();
     const results: GenerateResult[] = [];
@@ -212,7 +217,7 @@ export async function runTargets(
             cache.set(key, metadata);
         }
 
-        results.push(await emitOne(target, metadata, logger));
+        results.push(await emitOne(target, metadata, logger, options));
     }
 
     return results;
@@ -222,6 +227,7 @@ export async function emitOne(
     target: ResolvedTarget,
     metadata: Metadata,
     logger: ReturnType<typeof createLogger>,
+    options: GenerateOptions = {},
 ): Promise<GenerateResult> {
     const spec = await generateSwagger({
         version: target.swagger.version,
@@ -249,6 +255,9 @@ export async function emitOne(
     const document = (transformed ?? spec) as SpecV2 | SpecV3;
 
     const split = splitOutputPath(target.output.path, target.output.format);
+
+    options.onWrite?.(path.join(split.cwd, `${split.name}.${split.format}`));
+
     const written = await saveSwagger(document, {
         cwd: split.cwd,
         name: split.name,
@@ -279,6 +288,7 @@ function signatureFor(opts: MetadataGenerateOptions, index: number): string {
         tsconfig: opts.tsconfig ?? null,
         ignore: opts.ignore ?? null,
         allow: opts.allow ?? null,
+        normalizeUnicode: opts.normalizeUnicode ?? null,
         cache: opts.cache ?? null,
         strict: opts.strict ?? null,
     });

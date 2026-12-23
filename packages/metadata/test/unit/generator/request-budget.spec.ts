@@ -33,8 +33,8 @@ const api = new API({ cwd: process.cwd(), collectTiming: true });
 
 afterAll(() => api.close());
 
-async function countRequests(directory: string): Promise<number> {
-    const before = api.getTimingInfo().totals.requestCount;
+async function measure(directory: string): Promise<{ requests: number; sourceFiles: number }> {
+    const before = api.getTimingInfo().totals;
     const generator = new MetadataGenerator({
         options: {
             entryPoint: [],
@@ -63,14 +63,25 @@ async function countRequests(directory: string): Promise<number> {
         generator.dispose();
     }
 
-    return api.getTimingInfo().totals.requestCount - before;
+    const after = api.getTimingInfo().totals;
+
+    return {
+        requests: after.requestCount - before.requestCount,
+        sourceFiles: after.sourceFilesFetched - before.sourceFilesFetched,
+    };
 }
 
 describe('requests to the compiler process', () => {
+    // The second number is the source files whose syntax tree is fetched, as
+    // measured. More of them means that declaration files of a dependency or
+    // of the standard library, by far the largest ones, are read as trees.
     it.each([
-        ['request-budget', 85],
-        ['controllers', 340],
-    ])('stays within the budget for %s', async (directory, budget) => {
-        expect(await countRequests(directory)).toBeLessThanOrEqual(budget);
+        ['request-budget', 85, 4],
+        ['controllers', 340, 29],
+    ])('stays within the budget for %s', async (directory, budget, files) => {
+        const { requests, sourceFiles } = await measure(directory);
+
+        expect(requests).toBeLessThanOrEqual(budget);
+        expect(sourceFiles).toBeLessThanOrEqual(files);
     });
 });

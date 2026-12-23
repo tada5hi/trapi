@@ -22,6 +22,11 @@ export type ApplyHandlersOptions = {
     parameterType?: () => Type | undefined;
     typeChecker?: Checker;
     /**
+     * Called for every decorator source a handler matched, after all of its
+     * handlers ran and before those of the next source.
+     */
+    onMatchedDecorator?: (source: DecoratorSource) => void;
+    /**
      * Optional reporter for decorator sources that no handler matched.
      * The orchestrator builds a {@link DecoratorSource} for every decorator
      * on the node; if iteration finishes without any handler claiming a

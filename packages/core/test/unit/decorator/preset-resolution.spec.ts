@@ -5,9 +5,19 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
+import fs from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
+import process from 'node:process';
 import { fileURLToPath } from 'node:url';
-import { describe, expect, it } from 'vitest';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vitest';
 import { CoreError } from '../../../src/error/base';
 import { CoreErrorCode } from '../../../src/error/codes';
 import {
@@ -52,6 +62,64 @@ describe('resolvePresetByName', () => {
     it('surfaces module-evaluation failures as PRESET_INVALID, not PRESET_NOT_FOUND', async () => {
         await expect(resolvePresetByName(fixturePath('preset-syntax-error.ts')))
             .rejects.toMatchObject({ code: CoreErrorCode.PRESET_INVALID });
+    });
+});
+
+describe('resolvePresetByName from the working directory', () => {
+    let dir: string;
+
+    const install = async (name: string, source: string) => {
+        const root = path.join(dir, 'node_modules', name);
+
+        await fs.mkdir(path.join(root, 'lib'), { recursive: true });
+        await fs.writeFile(path.join(root, 'package.json'), JSON.stringify({
+            name,
+            type: 'module',
+            exports: { '.': { import: './lib/entry.js' } },
+        }));
+        await fs.writeFile(path.join(root, 'lib', 'entry.js'), source);
+    };
+
+    beforeEach(async () => {
+        dir = await fs.mkdtemp(path.join(os.tmpdir(), 'trapi-core-preset-'));
+        vi.spyOn(process, 'cwd').mockReturnValue(dir);
+    });
+
+    afterEach(async () => {
+        vi.restoreAllMocks();
+        await fs.rm(dir, { recursive: true, force: true });
+    });
+
+    it('finds a package only the consumer has installed', async () => {
+        await install('consumer-only-preset', 'export default { name: "consumer-only" };');
+
+        expect((await resolvePresetByName('consumer-only-preset')).name).toEqual('consumer-only');
+        expect((await resolvePresetByName('module:consumer-only-preset')).name).toEqual('consumer-only');
+    });
+
+    it('falls back to the @trapi scope', async () => {
+        await install('@trapi/consumer-scoped-preset', 'export default { name: "consumer-scoped" };');
+
+        expect((await resolvePresetByName('consumer-scoped-preset')).name).toEqual('consumer-scoped');
+    });
+
+    it('reports a package that fails to load instead of trying the next one', async () => {
+        await install('consumer-broken-preset', 'import "not-installed-anywhere"; export default { name: "broken" };');
+        await install('@trapi/consumer-broken-preset', 'export default { name: "fallback" };');
+
+        await expect(resolvePresetByName('consumer-broken-preset'))
+            .rejects.toMatchObject({ code: CoreErrorCode.PRESET_INVALID });
+    });
+
+    it('falls back to the @trapi scope for the name of a Node.js module', async () => {
+        await install('@trapi/events', 'export default { name: "scoped-events" };');
+
+        expect((await resolvePresetByName('events')).name).toEqual('scoped-events');
+    });
+
+    it('uses the PRESET_NOT_FOUND error code for a package nobody has installed', async () => {
+        await expect(resolvePresetByName('not-installed-anywhere'))
+            .rejects.toMatchObject({ code: CoreErrorCode.PRESET_NOT_FOUND });
     });
 });
 

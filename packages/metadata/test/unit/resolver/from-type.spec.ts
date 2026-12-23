@@ -68,7 +68,7 @@ const userProperties = [
         name: 'age',
         required: false,
         type: { typeName: 'integer' },
-        validators: {},
+        validators: { isInt: { value: undefined as unknown } },
     },
 ];
 
@@ -497,6 +497,7 @@ describe('type-first resolution', () => {
                     default: 10,
                     description: '',
                     extensions: noExtensions,
+                    decorator: 'QueryProp',
                     in: 'queryProp',
                     name: 'limit',
                     parameterName: 'limit',
@@ -508,6 +509,7 @@ describe('type-first resolution', () => {
                     default: 'none',
                     description: '',
                     extensions: noExtensions,
+                    decorator: 'QueryProp',
                     in: 'queryProp',
                     name: 'search',
                     parameterName: 'search',

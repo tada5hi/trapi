@@ -9,6 +9,7 @@ import { Container } from 'validup';
 import { createValidator } from '@validup/zod';
 import { z } from 'zod';
 import type { Preset } from '../types';
+import { PresetIssueCode } from './constants';
 
 const decoratorTargetSchema = z.enum([
     'class',
@@ -28,6 +29,7 @@ function matchSchemaForKind(allowedOn: 'class' | 'method' | 'parameter') {
         {
             message: `match.on is incompatible with the handler array it lives in — expected '${allowedOn}' or omit 'on' entirely.`,
             path: ['on'],
+            params: { code: PresetIssueCode.HANDLER_TARGET_MISMATCH, data: { allowedOn } },
         },
     );
 }
@@ -41,6 +43,7 @@ function jsDocMatchSchemaForKind(allowedOn: 'class' | 'method' | 'parameter') {
         {
             message: `match.on is incompatible with the JSDoc handler array it lives in — expected '${allowedOn}' or omit 'on' entirely.`,
             path: ['on'],
+            params: { code: PresetIssueCode.HANDLER_TARGET_MISMATCH, data: { allowedOn } },
         },
     );
 }

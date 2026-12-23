@@ -84,6 +84,11 @@ export type LoadConfigOptions = {
     configPath?: string;
     /** When `true`, do not attempt discovery; returns an empty result. */
     disabled?: boolean;
+    /**
+     * Read a TypeScript config and its TypeScript imports from disk instead of
+     * from the module cache, for a process that loads the config repeatedly.
+     */
+    fresh?: boolean;
 };
 
 export type GenerateFlags = {

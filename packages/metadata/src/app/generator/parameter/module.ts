@@ -73,6 +73,11 @@ export class ParameterGenerator implements IParameterGenerator {
 
     private readonly current: IGeneratorContext;
 
+    /**
+     * The decorator that set `in` of the draft.
+     */
+    private decorator: string | undefined;
+
     constructor(
         parameter: ParameterDeclaration,
         method: string,
@@ -91,8 +96,23 @@ export class ParameterGenerator implements IParameterGenerator {
 
         const options = this.applyOptions(parameterName);
 
-        applyDecoratorHandlers(this.parameter, this.current.registry.parameters, draft, options);
+        const isLocationSet = trackLocation(draft);
+
+        applyDecoratorHandlers(this.parameter, this.current.registry.parameters, draft, {
+            ...options,
+            onMatchedDecorator: (source) => {
+                if (isLocationSet()) {
+                    this.decorator = source.name;
+                }
+            },
+        });
         applyJsDocHandlers(this.parameter, this.current.registry.parameterJsDoc, draft, options);
+
+        // JSDoc handlers override decorators: the location is not the one the
+        // decorator set any more.
+        if (isLocationSet()) {
+            this.decorator = undefined;
+        }
 
         // A context parameter (framework request/response/next objects) produces
         // no OpenAPI parameter. Stop before resolving its type: resolution
@@ -139,7 +159,7 @@ export class ParameterGenerator implements IParameterGenerator {
         }
 
         // Declaration-level validators (e.g., @MaxLength annotations on the parameter).
-        Object.assign(draft.validators, getDeclarationValidators(this.parameter, parameterName));
+        Object.assign(draft.validators, getDeclarationValidators(this.parameter));
 
         // Apply default `in` if no handler claimed.
         if (!draft.in) {
@@ -258,6 +278,7 @@ export class ParameterGenerator implements IParameterGenerator {
             minItems: draft.minItems,
             name: draft.name,
             parameterName: draft.parameterName,
+            ...(this.decorator && { decorator: this.decorator }),
             required: draft.required,
             type: draft.type!,
             deprecated: draft.deprecated,
@@ -304,10 +325,11 @@ export class ParameterGenerator implements IParameterGenerator {
                 description: property.description || description,
                 name: property.name,
                 parameterName,
+                ...(this.decorator && { decorator: this.decorator }),
                 required,
                 type: property.type,
                 deprecated: property.deprecated || isParamDeprecated,
-                validators: {},
+                validators: { ...property.validators },
             });
         }
 
@@ -448,4 +470,31 @@ export class ParameterGenerator implements IParameterGenerator {
                 undefined,
         };
     }
+}
+
+/**
+ * Tells whether `in` of a draft was assigned since the last call. Comparing
+ * its value would miss a handler that sets the one it already has.
+ */
+function trackLocation(draft: ParameterDraft): () => boolean {
+    let location = draft.in;
+    let isSet = false;
+
+    Object.defineProperty(draft, 'in', {
+        configurable: true,
+        enumerable: true,
+        get: () => location,
+        set: (value: ParameterDraft['in']) => {
+            location = value;
+            isSet = true;
+        },
+    });
+
+    return () => {
+        const result = isSet;
+
+        isSet = false;
+
+        return result;
+    };
 }

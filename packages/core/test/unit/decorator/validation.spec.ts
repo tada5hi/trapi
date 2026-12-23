@@ -9,6 +9,8 @@ import { describe, expect, it } from 'vitest';
 import { isValidupError } from 'validup';
 import type { ValidupError } from 'validup';
 import {
+    PresetIssueCode,
+    createPresetContainer,
     validatePreset,
 } from '../../../src/decorator/validation';
 
@@ -95,6 +97,22 @@ describe('validatePreset', () => {
 
         expect(isValidupError(error)).toBe(true);
         expect((error as ValidupError).issues.map((issue) => issue.path)).toEqual([['methods', 1, 'match', 'on']]);
+    });
+
+    it.each([
+        ['methods', { name: 'Get', on: 'class' }, 'method'],
+        ['controllerJsDoc', { tag: 'hidden', on: 'method' }, 'class'],
+    ])('reports an incompatible target in %s with a code', async (kind, match, allowedOn) => {
+        const preset = { name: 'bad-preset', [kind]: [{ match, apply: noopApply }] };
+        const error: unknown = await validatePreset(preset).catch((err) => err);
+
+        expect(isValidupError(error)).toBe(true);
+        expect((error as ValidupError).issues).toHaveLength(1);
+        expect((error as ValidupError).issues[0]).toMatchObject({
+            code: PresetIssueCode.HANDLER_TARGET_MISMATCH,
+            data: { allowedOn },
+            path: [kind, 0, 'match', 'on'],
+        });
     });
 
     it('rejects when replaces is neither true nor a string', async () => {
@@ -200,5 +218,20 @@ describe('validatePreset', () => {
         const preset = { name: 'bad-preset', finalizeController: 42 };
 
         await expect(validatePreset(preset)).rejects.toSatisfy((err) => isValidupError(err));
+    });
+});
+
+describe('createPresetContainer().describe()', () => {
+    it('describes the structure of a preset as a JSON schema', () => {
+        const schema = createPresetContainer().describe() as Record<string, any>;
+
+        expect(schema.type).toEqual('object');
+        expect(schema.required).toEqual(['name']);
+        expect(schema.properties.name).toMatchObject({ type: 'string', minLength: 1 });
+        expect(schema.properties.methods.type).toEqual('array');
+        expect(schema.properties.methods.items.required).toContain('match');
+        expect(schema.properties.methods.items.properties.match.required).toEqual(['name']);
+        expect(schema.properties.methodJsDoc.items.properties.match.required).toEqual(['tag']);
+        expect(JSON.stringify(schema.properties.methods.items.properties.marker)).toContain('"deprecated"');
     });
 });

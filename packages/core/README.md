@@ -380,9 +380,12 @@ const sameRegistry = await loadRegistryByName('@trapi/preset-decorators-express'
   | `@scope/name` | `@scope/name` |
   | `preset-decorators-express` | `preset-decorators-express`, then `@trapi/preset-decorators-express` |
 
+  A package is looked up from `process.cwd()` first, then from where `@trapi/core` is installed. One that is found but fails to load throws `CORE_PRESET_INVALID`; the next candidate is not tried.
+
 - **`loadRegistry(preset, { resolver, strict? })`** validates the preset, resolves each `extends` entry through `resolver` (validating and walking it the same way), applies `replaces` and returns a flat `Registry`: one array per handler kind plus `methodFinalizers` and `controllerFinalizers`. `resolver` is any `(name) => Preset | Promise<Preset>`, so tests can resolve from an in-memory map.
 - **`loadRegistryByName(input)`** is `resolvePresetByName` followed by `loadRegistry` with `resolvePresetByName` as resolver and `strict` off.
-- **`validatePreset(input)`** checks one preset against the zod `presetSchema` without walking `extends`. It throws a `TypeError` for a non-object and a `ValidupError` naming the offending field otherwise; `loadRegistry` wraps both in `CORE_PRESET_INVALID`.
+- **`validatePreset(input)`** checks one preset against the zod `presetSchema` without walking `extends`. It throws a `TypeError` for a non-object and a `ValidupError` naming the offending field otherwise; `loadRegistry` wraps both in `CORE_PRESET_INVALID`. An issue about a `match.on` that does not fit its handler array has the code `PresetIssueCode.HANDLER_TARGET_MISMATCH` and the accepted target in `data.allowedOn`.
+- **`createPresetContainer().describe()`** returns a JSON Schema (draft 2020-12) of the preset structure, for editors and other tooling. It is no replacement for `validatePreset`: that `apply` and the finalizers are functions and that `match.on` fits its array cannot be expressed in it.
 - **`createRegistry(input?)`** builds a `Registry` from just the kinds you pass, defaulting the rest to `[]` and copying the arrays. Pass it to `generateMetadata({ registry })` for one-off handlers without a preset.
 - **`mergeRegistries(a, b)`** concatenates two registries kind by kind, finalizers included. Handlers of `b` run after those of `a`, so pass the one that should win on scalar fields as `b`. `generateMetadata` merges a `preset` and an inline `registry` this way, preset first.
 
@@ -462,7 +465,7 @@ The stable public surface is documented in the [API Reference](https://trapi.tad
 | **Constants** | `TypeName`, `UtilityTypeName`, `ParameterSource`, `CollectionFormat`, `MethodName`, `ValidatorName`, `ParamKind`, `CollectionKind`, `MarkerName`, `NumericKind`, `DecoratorTargetKind`, `DecoratorArgumentKindName` |
 | **Preset contract** | `Preset`, `Registry`, `ControllerHandler`, `MethodHandler`, `ParameterHandler`, `ControllerJsDocHandler`, `MethodJsDocHandler`, `ParameterJsDocHandler`, `ControllerFinalizer`, `MethodFinalizer`, `HandlerContext`, `JsDocHandlerContext`, `ControllerDraft`, `MethodDraft`, `ParameterDraft`, `DecoratorSource`, `DecoratorArgument`, `JsDocSource`, `ResolverMarker`, `ReplacesPolicy`, `PresetResolver`, `LoadRegistryOptions`, `UnmatchedDecoratorReport` |
 | **Authoring helpers** | `controller`, `method`, `parameter`, `controllerJsDoc`, `methodJsDoc`, `parameterJsDoc`, `into`, `append`, `flag`, `readString`, `readNumber`, `readBoolean`, `readStringOrStringArray`, `requireArgument`, `requireNumber`, `requireString`, `setControllerPaths`, `setMethodPath`, `newControllerDraft`, `newMethodDraft`, `newParameterDraft`, `matches`, `matchesJsDoc` |
-| **Loader and validation** | `loadRegistry`, `loadRegistryByName`, `resolvePresetByName`, `validatePreset`, `createRegistry`, `mergeRegistries`, `presetSchema` and the per-kind handler schemas (`controllerHandlerSchema`, …) |
+| **Loader and validation** | `loadRegistry`, `loadRegistryByName`, `resolvePresetByName`, `validatePreset`, `createPresetContainer`, `PresetIssueCode`, `createRegistry`, `mergeRegistries`, `presetSchema` and the per-kind handler schemas (`controllerHandlerSchema`, …) |
 | **Marker lookups** | `namesForMarker`, `tagsForMarker`, `isHiddenMarker`, `isDeprecatedMarker`, `isExtensionMarker`, `numericMarkerKind` |
 | **Errors** | `CoreError`, `CoreErrorCode`, `isCoreError` |
 | **Test helpers** | `literalArg`, `identifierArg`, `arrayArg`, `objectArg`, `typeArg`, `unresolvableArg`, `createHandlerContext` |

@@ -55,9 +55,9 @@
         "eslint-plugin-vue": "^10.13.0",
         "husky": "^9.1.7",
         "nx": "^24.1.1",
-        "tsdown": "^0.23.10",
+        "tsdown": "^0.23.11",
         "typescript": "^7.1.2",
-        "typescript-eslint": "^8.75.0",
+        "typescript-eslint": "^8.76.0",
         "typescript6": "npm:typescript@^6.0.3",
         "vitest": "^5.1.2"
     },

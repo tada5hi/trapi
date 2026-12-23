@@ -5,12 +5,19 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { IResolverCache, ReferenceType } from '@trapi/core';
+import type { ReferenceType, Type } from '@trapi/core';
+import type { IRunResolverCache, MarkedType } from '../../../core/metadata/types';
 
-export class ResolverCache implements IResolverCache {
+export class ResolverCache implements IRunResolverCache {
     private referenceTypes = new Map<string, ReferenceType>();
 
     private inProgressTypes = new Set<string>();
+
+    /**
+     * By marker: a type that extends one in progress needs its properties at
+     * once, not when the marker is completed.
+     */
+    private markedTypes = new WeakMap<Type, MarkedType>();
 
     getCachedType(name: string): ReferenceType | undefined {
         return this.referenceTypes.get(name);
@@ -32,8 +39,17 @@ export class ResolverCache implements IResolverCache {
         this.inProgressTypes.delete(name);
     }
 
+    getMarkedType(marker: Type): MarkedType | undefined {
+        return this.markedTypes.get(marker);
+    }
+
+    setMarkedType(marker: Type, markedType: MarkedType): void {
+        this.markedTypes.set(marker, markedType);
+    }
+
     clear(): void {
         this.referenceTypes.clear();
         this.inProgressTypes.clear();
+        this.markedTypes = new WeakMap();
     }
 }

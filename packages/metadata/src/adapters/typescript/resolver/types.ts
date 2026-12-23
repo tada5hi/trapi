@@ -155,20 +155,6 @@ export type ExpansionGuard = {
     readonly baseTypes: ReadonlySet<string>,
 };
 
-/**
- * The type a circular marker stands for.
- */
-export type MarkedType = {
-    readonly name: string,
-    /**
-     * Build the type although it is in progress, without caching it.
-     */
-    build(
-        instantiations: ExpansionGuard['instantiations'],
-        baseTypes: ExpansionGuard['baseTypes'],
-    ): ReferenceType,
-};
-
 export type Instantiation = {
     /**
      * The reference name: the declaration with its type arguments.

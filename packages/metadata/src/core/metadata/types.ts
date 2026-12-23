@@ -13,6 +13,7 @@ import type {
     Metadata,
     ReferenceType,
     Registry,
+    Type,
     UnmatchedDecoratorReport,
 } from '@trapi/core';
 
@@ -36,6 +37,30 @@ export interface IMetadataGenerator {
 }
 
 /**
+ * The type a circular marker stands for.
+ */
+export type MarkedType = {
+    /**
+     * The reference name: the declaration with its type arguments.
+     */
+    readonly name: string,
+    /**
+     * Build the type although it is in progress, without caching it.
+     *
+     * @param baseTypes The reference names of the types it is built as a base type of, and its own.
+     */
+    build(baseTypes: ReadonlySet<string>): ReferenceType,
+};
+
+/**
+ * The resolver cache of one run, with the circular markers handed out in it.
+ */
+export interface IRunResolverCache extends IResolverCache {
+    getMarkedType(marker: Type): MarkedType | undefined;
+    setMarkedType(marker: Type, markedType: MarkedType): void;
+}
+
+/**
  * Narrow context interface for the type resolver.
  * Contains only what TypeNodeResolver needs — no generator methods.
  */
@@ -43,7 +68,7 @@ export interface IResolverContext {
     readonly typeChecker: Checker;
     readonly nodes: Node[];
     readonly registry: Registry;
-    readonly resolverCache: IResolverCache;
+    readonly resolverCache: IRunResolverCache;
     isExportedNode(node: Node): boolean;
 }
 

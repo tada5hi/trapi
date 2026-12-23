@@ -137,7 +137,6 @@ import type {
     CheckerTypeOptions,
     ExpansionGuard,
     Instantiations,
-    MarkedType,
     OverrideToken,
     PropertyNode,
     Referencer,
@@ -148,12 +147,6 @@ import type {
 } from './types';
 import { getNodeDescription } from './utils';
 import { displayAsWritten } from './written-union';
-
-/**
- * The types circular markers stand for. A type that extends one in progress
- * needs its properties at once, not when the marker is completed.
- */
-const MARKED_TYPES = new WeakMap<Type, MarkedType>();
 
 export class TypeNodeResolver extends ResolverBase {
     private static readonly MAX_DEPTH = 50;
@@ -1171,10 +1164,11 @@ export class TypeNodeResolver extends ResolverBase {
                 if (this.current.resolverCache.isInProgress(name)) {
                     const marker = this.createCircularDependencyResolver(TypeNodeResolver.getRefTypeName(name));
                     const { context } = this;
+                    const { instantiations } = this.expanding;
 
-                    MARKED_TYPES.set(marker, {
+                    this.current.resolverCache.setMarkedType(marker, {
                         name,
-                        build: (instantiations, baseTypes) => {
+                        build: (baseTypes) => {
                             const outer = { context: this.context, expanding: this.expanding };
 
                             this.context = context;
@@ -1224,7 +1218,7 @@ export class TypeNodeResolver extends ResolverBase {
                     // not stay in its place.
                     const registered = this.current.getReferenceType(referenceType.refName);
 
-                    if (registered && MARKED_TYPES.has(registered)) {
+                    if (registered && this.current.resolverCache.getMarkedType(registered)) {
                         this.current.addReferenceType(referenceType);
                     }
                 }
@@ -2143,8 +2137,7 @@ export class TypeNodeResolver extends ResolverBase {
      * cached nor registered.
      */
     private getBaseType(type: Type): Type {
-        const { instantiations, baseTypes } = this.expanding;
-        const names = new Set(baseTypes);
+        const names = new Set(this.expanding.baseTypes);
 
         for (;;) {
             if (isRefAliasType(type)) {
@@ -2153,7 +2146,7 @@ export class TypeNodeResolver extends ResolverBase {
                 continue;
             }
 
-            const marked = MARKED_TYPES.get(type);
+            const marked = this.current.resolverCache.getMarkedType(type);
 
             // A type can not extend itself: such a source has no end.
             if (!marked || names.has(marked.name)) {
@@ -2163,7 +2156,7 @@ export class TypeNodeResolver extends ResolverBase {
             names.add(marked.name);
 
             type = this.current.resolverCache.getCachedType(marked.name) ??
-                marked.build(instantiations, new Set(names));
+                marked.build(new Set(names));
         }
     }
 

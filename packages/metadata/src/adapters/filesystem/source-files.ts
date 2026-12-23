@@ -26,6 +26,7 @@ export async function scanSourceFiles(input: EntryPoint) : Promise<string[]> {
     const groupMatches = await Promise.all(promises);
 
     for (const matches of groupMatches) {
+        // Upstream: tada5hi/locter#935 (sorted here until locter has a fixed order)
         // The file search has no fixed order. The default order of `sort` is
         // by code unit, so it does not depend on the locale of the machine.
         for (const filePath of matches.map((match) => buildFilePath(match)).sort()) {

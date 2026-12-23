@@ -129,7 +129,7 @@ Neither preset `extends` the other. The repo deliberately ships no shared base p
 
 **Configuring decorator handlers.** `MetadataGeneratorOptions` accepts handler configuration in three shapes:
 
-- `preset?: string | Preset` — string identifier resolved via `resolvePresetByName` (npm package, looked up from `process.cwd()` before locter's own location, relative path, or `module:` specifier), or an inline `Preset` object (still walked through `loadRegistry`, so its `extends` chain — if any — is resolved by name).
+- `preset?: string | Preset` — string identifier resolved via `resolvePresetByName` (npm package, looked up from `process.cwd()` before the location of `@trapi/core`, relative path, or `module:` specifier), or an inline `Preset` object (still walked through `loadRegistry`, so its `extends` chain — if any — is resolved by name).
 - `registry?: Registry` — already-resolved flat registry; useful for one-off custom handlers without authoring a full `Preset`. Build it with `createRegistry({ controllers: [...], methods: [...] })` — every kind is optional and defaults to `[]`.
 - Both — they merge. The preset-derived registry comes first, the inline `registry` is appended after, so inline handlers run last in the orchestrator (winning on scalar mutations like `into('path')`, additively contributing on `append`-style fields).
 

@@ -372,21 +372,24 @@ export async function resolvePresetByName(input: string): Promise<Preset> {
 }
 
 /**
- * The file of a package, `undefined` for a path and for a package that is not
- * installed in the working directory.
+ * The file of a package, `undefined` for a path and for a package that is
+ * installed neither for the working directory nor for this module.
  */
 async function resolvePresetPackage(lookupPath: string): Promise<string | undefined> {
     if (path.isAbsolute(lookupPath) || lookupPath.startsWith('.')) {
         return undefined;
     }
 
-    try {
-        return await resolveModule(lookupPath, { cwd: process.cwd() });
-    } catch {
-        // Not installed there, or not a package at all (`node:events`, a URL).
-        // Loading it by name tells which.
-        return undefined;
+    for (const base of [{ cwd: process.cwd() }, { parentURL: import.meta.url }]) {
+        try {
+            return await resolveModule(lookupPath, base);
+        } catch {
+            // Not installed there, or not a package at all (`node:events`, a
+            // URL). Loading it by name tells which.
+        }
     }
+
+    return undefined;
 }
 
 const MODULE_NOT_FOUND_CODES = new Set([

@@ -73,6 +73,11 @@ export class ParameterGenerator implements IParameterGenerator {
 
     private readonly current: IGeneratorContext;
 
+    /**
+     * The decorator that set `in` of the draft.
+     */
+    private decorator: string | undefined;
+
     constructor(
         parameter: ParameterDeclaration,
         method: string,
@@ -91,7 +96,19 @@ export class ParameterGenerator implements IParameterGenerator {
 
         const options = this.applyOptions(parameterName);
 
-        applyDecoratorHandlers(this.parameter, this.current.registry.parameters, draft, options);
+        let location = draft.in;
+
+        applyDecoratorHandlers(this.parameter, this.current.registry.parameters, draft, {
+            ...options,
+            onMatchedDecorator: (source) => {
+                if (!(draft.in !== location)) {
+                    return;
+                }
+
+                location = draft.in;
+                this.decorator = source.name;
+            },
+        });
         applyJsDocHandlers(this.parameter, this.current.registry.parameterJsDoc, draft, options);
 
         // A context parameter (framework request/response/next objects) produces
@@ -139,7 +156,7 @@ export class ParameterGenerator implements IParameterGenerator {
         }
 
         // Declaration-level validators (e.g., @MaxLength annotations on the parameter).
-        Object.assign(draft.validators, getDeclarationValidators(this.parameter, parameterName));
+        Object.assign(draft.validators, getDeclarationValidators(this.parameter));
 
         // Apply default `in` if no handler claimed.
         if (!draft.in) {
@@ -258,6 +275,7 @@ export class ParameterGenerator implements IParameterGenerator {
             minItems: draft.minItems,
             name: draft.name,
             parameterName: draft.parameterName,
+            ...(this.decorator && { decorator: this.decorator }),
             required: draft.required,
             type: draft.type!,
             deprecated: draft.deprecated,
@@ -304,10 +322,11 @@ export class ParameterGenerator implements IParameterGenerator {
                 description: property.description || description,
                 name: property.name,
                 parameterName,
+                ...(this.decorator && { decorator: this.decorator }),
                 required,
                 type: property.type,
                 deprecated: property.deprecated || isParamDeprecated,
-                validators: {},
+                validators: { ...property.validators },
             });
         }
 

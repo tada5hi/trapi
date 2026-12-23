@@ -83,6 +83,10 @@ export function applyDecoratorHandlers<D>(
             }
         }
 
+        if (matched > 0) {
+            options.onMatchedDecorator?.(source);
+        }
+
         if (matched === 0 && options.onUnmatchedDecorator) {
             // Prefer the decorator's own AST line if `buildDecoratorSources`
             // populated it; fall back to the host node's line otherwise.

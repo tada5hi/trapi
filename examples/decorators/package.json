@@ -5,7 +5,8 @@
     "type": "module",
     "description": "Worked example: a custom decorator runtime + a v2 Preset that recognises it",
     "scripts": {
-        "test": "vitest --config ./test/vitest.config.ts --run"
+        "test": "vitest --config ./test/vitest.config.ts --run",
+        "test:failed": "vitest --config ./test/vitest.config.ts --run --last-failed"
     },
     "dependencies": {
         "@trapi/core": "*",

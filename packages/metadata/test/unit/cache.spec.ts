@@ -291,6 +291,23 @@ describe('src/cache', () => {
             expect(fs.existsSync(filePath)).toBe(false);
         });
 
+        it.each([
+            // A stack overflow in the parser would be caught as corrupt, too,
+            // so the entry itself has to come back.
+            ['a deeply nested literal', `[{"cacheKey":"1","schemaVersion":"2","controllers":${'['.repeat(50_000)}${']'.repeat(50_000)}},"key-raw","${CACHE_SCHEMA_VERSION}"]`, true],
+            ['a null reference', 'null', false],
+            ['an out-of-range reference', '[{"cacheKey":"7","schemaVersion":"9"}]', false],
+        ])('reads a file with %s without an error', async (_name, payload, isHit) => {
+            const cache = new CacheClient({ enabled: true, directoryPath: dir });
+
+            await fs.promises.mkdir(dir, { recursive: true });
+            await fs.promises.writeFile(path.join(dir, '.trapi-metadata-key-raw.json'), payload);
+
+            const out = await cache.get('key-raw');
+
+            expect(out?.cacheKey).toEqual(isHit ? 'key-raw' : undefined);
+        });
+
         it('rejects entries with a stale schemaVersion', async () => {
             const cache = new CacheClient({ enabled: true, directoryPath: dir });
 

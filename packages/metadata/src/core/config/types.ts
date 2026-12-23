@@ -35,6 +35,14 @@ export type MetadataGeneratorOptions = {
     allow?: string[],
 
     /**
+     * Compare `ignore` and `allow` with the file paths in Unicode NFC, so
+     * that a composed `é` in a pattern matches a decomposed one in a file
+     * name. Off by default, as some file systems tell such names apart.
+     * Default: false
+     */
+    normalizeUnicode?: boolean;
+
+    /**
      * Directory to store and cache metadata cache files.
      * Default: false
      */

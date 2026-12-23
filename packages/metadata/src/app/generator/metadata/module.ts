@@ -367,7 +367,7 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
             return false;
         }
 
-        return this.config.ignore.some((item) => minimatch(filePath, item));
+        return this.config.ignore.some((item) => this.isPathMatch(filePath, item));
     }
 
     /**
@@ -381,7 +381,11 @@ export class MetadataGenerator implements IGeneratorContext, IMetadataGenerator 
             return false;
         }
 
-        return this.config.allow.some((item) => minimatch(filePath, item));
+        return this.config.allow.some((item) => this.isPathMatch(filePath, item));
+    }
+
+    private isPathMatch(filePath: string, pattern: string): boolean {
+        return minimatch(filePath, pattern, this.config.normalizeUnicode ? { normalize: 'NFC' } : {});
     }
 
     // -------------------------------------------------------------------------

@@ -151,7 +151,7 @@ export function resolveCheckerType(
     }
 
     if (isBooleanLiteralType(type)) {
-        return { typeName: TypeName.ENUM, members: [displayType(typeChecker, type) === 'true'] };
+        return { typeName: TypeName.ENUM, members: [type.value] };
     }
 
     if (hasTypeFlag(type, TypeFlags.Void)) {
@@ -589,7 +589,7 @@ function formatUnionMembers(union: TsUnionType, ctx: SubResolverContext, options
             if (isUnionType(base)) {
                 const count = base.getTypes().length;
                 const complete = i + count <= types.length &&
-                    base.getTypes().every((baseMember, offset) => isSameLiteral(baseMember, types[i + offset]!, ctx));
+                    base.getTypes().every((baseMember, offset) => isSameLiteral(baseMember, types[i + offset]!));
 
                 if (complete) {
                     members.push(ctx.resolveCheckerType(base, ctx.parentNode));
@@ -618,13 +618,13 @@ function formatUnionMembers(union: TsUnionType, ctx: SubResolverContext, options
     return members;
 }
 
-function isSameLiteral(a: TsType, b: TsType, ctx: SubResolverContext): boolean {
+function isSameLiteral(a: TsType, b: TsType): boolean {
     if (a === b) {
         return true;
     }
 
     if (isBooleanLiteralType(a) && isBooleanLiteralType(b)) {
-        return displayType(ctx.typeChecker, a) === displayType(ctx.typeChecker, b);
+        return a.value === b.value;
     }
 
     const symbol = a.getSymbol();

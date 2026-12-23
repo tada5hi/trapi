@@ -50,6 +50,7 @@ packages/metadata/test/
 │   ├── cache.spec.ts
 │   ├── public-api.spec.ts # Runtime exports of the package
 │   ├── decorator/
+│   ├── filesystem/     # Order of the source files
 │   ├── generator/
 │   │   ├── metadata.spec.ts          # Core metadata generation
 │   │   ├── generate-metadata.spec.ts # generateMetadata() entry-point scenarios

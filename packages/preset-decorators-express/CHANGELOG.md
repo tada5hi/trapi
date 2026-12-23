@@ -55,6 +55,26 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   * peerDependencies
     * @trapi/metadata bumped from 1.2.0 to 1.2.1
 
+## [0.3.0](https://github.com/tada5hi/trapi/compare/preset-decorators-express-v0.2.13...preset-decorators-express-v0.3.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **metadata:** `@trapi/metadata` requires `typescript` >=7.1.2. A tsconfig that is named but missing, or that is invalid, throws a `ConfigError` instead of falling back to default options; options removed in typescript 7 (`baseUrl`, `target: ES5`, `moduleResolution: node`) are invalid. Inline `tsconfig.compilerOptions` use the tsconfig.json notation.
+
+### Features
+
+* **metadata:** use the typescript 7.1 compiler api ([#992](https://github.com/tada5hi/trapi/issues/992)) ([399c98e](https://github.com/tada5hi/trapi/commit/399c98ee9817347ac0914180c1ed983254c9c8f4))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @trapi/core bumped from 2.3.1 to 3.0.0
+  * peerDependencies
+    * @trapi/core bumped from 2.3.1 to 3.0.0
+
 ## [0.2.13](https://github.com/tada5hi/trapi/compare/preset-decorators-express-v0.2.12...preset-decorators-express-v0.2.13) (2026-12-11)
 
 

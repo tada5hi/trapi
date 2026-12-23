@@ -1,5 +1,27 @@
 # Changelog
 
+## [4.0.0](https://github.com/tada5hi/trapi/compare/docs-v3.4.1...docs-v4.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **metadata:** `IResolverCache` has two new methods, `getMarkedType()` and `setMarkedType()`.
+
+### Features
+
+* **cli:** add a polling backend to trapi watch ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **core:** look up presets from the working directory first ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **core:** report an incompatible handler target with an issue code ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **metadata:** add normalizeUnicode for ignore and allow ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **metadata:** read validator tags from properties and name parameter decorators ([#1000](https://github.com/tada5hi/trapi/issues/1000)) ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+
+
+### Bug Fixes
+
+* **cli:** reload typescript configs and ignore own outputs in trapi watch ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **deps:** bump the minorandpatch group with 2 updates ([#989](https://github.com/tada5hi/trapi/issues/989)) ([a5f9d70](https://github.com/tada5hi/trapi/commit/a5f9d705807dc05f4b3c60f5097be6e37a17866c))
+* **metadata:** keep inherited properties and order controllers by path ([#997](https://github.com/tada5hi/trapi/issues/997)) ([67cd7da](https://github.com/tada5hi/trapi/commit/67cd7dad442596c856fc3c4e9b8bc41efc90e8a8))
+
 ## [3.4.1](https://github.com/tada5hi/trapi/compare/docs-v3.4.0...docs-v3.4.1) (2026-12-11)
 
 

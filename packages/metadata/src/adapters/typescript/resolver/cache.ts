@@ -5,10 +5,14 @@
  * view the LICENSE file that was distributed with this source code.
  */
 
-import type { ReferenceType, Type } from '@trapi/core';
-import type { IRunResolverCache, MarkedType } from '../../../core/metadata/types';
+import type {
+    IResolverCache,
+    MarkedType,
+    ReferenceType,
+    Type,
+} from '@trapi/core';
 
-export class ResolverCache implements IRunResolverCache {
+export class ResolverCache implements IResolverCache {
     private referenceTypes = new Map<string, ReferenceType>();
 
     private inProgressTypes = new Set<string>();

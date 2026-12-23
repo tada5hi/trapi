@@ -220,7 +220,24 @@ export type ResolverProperty = {
 };
 
 /**
- * Cache interface for the resolver's type cache.
+ * The type a circular marker stands for. The marker is the reference to a
+ * type in progress, it has no properties until all types are resolved.
+ */
+export type MarkedType = {
+    /**
+     * The reference name: the declaration with its type arguments.
+     */
+    readonly name: string,
+    /**
+     * Build the type although it is in progress, without caching it.
+     *
+     * @param baseTypes The reference names of the types it is built as a base type of, and its own.
+     */
+    build(baseTypes: ReadonlySet<string>): ReferenceType,
+};
+
+/**
+ * Cache interface for the resolver's type cache, one per run.
  */
 export interface IResolverCache {
     getCachedType(name: string): ReferenceType | undefined;
@@ -228,6 +245,8 @@ export interface IResolverCache {
     isInProgress(name: string): boolean;
     markInProgress(name: string): void;
     clearInProgress(name: string): void;
+    getMarkedType(marker: Type): MarkedType | undefined;
+    setMarkedType(marker: Type, markedType: MarkedType): void;
     clear(): void;
 }
 

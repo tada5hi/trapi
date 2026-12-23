@@ -181,6 +181,8 @@ The package now exports `generateMetadata`, the types of its options, the error 
 
 If you need one of the internals, [open an issue](https://github.com/tada5hi/trapi/issues) and describe the use case.
 
+If you implement `IResolverCache` of `@trapi/core`, add its two new methods, `getMarkedType()` and `setMarkedType()`.
+
 ### 5. The generated document can differ
 
 Generate the document once with 2.x and once with 3.0, and compare the two before you publish. Expect these differences:

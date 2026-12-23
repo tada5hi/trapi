@@ -29,7 +29,7 @@
     "license": "MIT",
     "repository": {
         "type": "git",
-        "url": "git+https://github.com/Tada5hi/trapi.git",
+        "url": "git+https://github.com/tada5hi/trapi.git",
         "directory": "packages/preset-decorators-express"
     },
     "bugs": {

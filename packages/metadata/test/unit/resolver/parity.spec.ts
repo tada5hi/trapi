@@ -112,6 +112,7 @@ const FILE_SETS = [
     'order-derived-types-wrapper-first',
     'order-recursive-aliases-wrapper-first',
     'order-tuples-wrapper-first',
+    'inherited-properties',
 ];
 
 // A set of independent inputs: every method is resolved in a program of its
@@ -134,6 +135,7 @@ const METHOD_SETS = [
     'deep-models',
     'circular-references',
     'review-findings',
+    'inherited-properties',
 ];
 
 const METHOD = /public (?:async )?(\w+)\(/;

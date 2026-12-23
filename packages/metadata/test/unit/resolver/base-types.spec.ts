@@ -85,3 +85,27 @@ describe('base types that are not a model', () => {
         ]);
     });
 });
+
+// The compiler reports such a source, generation does not: it has to end.
+describe('base types that extend themselves', () => {
+    it('should keep the own properties', async () => {
+        const { referenceTypes } = await generateMetadata({
+            entryPoint: [{ cwd: path.join(packageDir, 'test/data/base-types'), pattern: './cyclic.ts' }],
+            cache: false,
+            preset: '@trapi/preset-decorators-express',
+        });
+
+        const namesOf = (refName: string) => {
+            const type = referenceTypes[refName]!;
+
+            expect(type.typeName).toEqual('refObject');
+
+            return (type as RefObjectType).properties.map((el) => el.name);
+        };
+
+        expect(namesOf('Self')).toContain('self');
+        expect(namesOf('Left')).toContain('left');
+        expect(namesOf('Right')).toContain('right');
+        expect(namesOf('Looped')).toContain('looped');
+    });
+});

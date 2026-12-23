@@ -148,6 +148,25 @@ export type ExpansionGuard = {
      * here under the instantiations it has grown from.
      */
     readonly instantiations: Map<TsSymbol, Instantiations>,
+    /**
+     * The reference names of the types in progress that are built once more
+     * as base types of each other, down to the type being built now.
+     */
+    readonly baseTypes: ReadonlySet<string>,
+};
+
+/**
+ * The type a circular marker stands for.
+ */
+export type MarkedType = {
+    readonly name: string,
+    /**
+     * Build the type although it is in progress, without caching it.
+     */
+    build(
+        instantiations: ExpansionGuard['instantiations'],
+        baseTypes: ExpansionGuard['baseTypes'],
+    ): ReferenceType,
 };
 
 export type Instantiation = {

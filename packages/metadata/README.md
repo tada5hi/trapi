@@ -181,6 +181,7 @@ type MetadataGenerateOptions = {
     entryPoint: EntryPoint;
     ignore?: string[];
     allow?: string[];
+    normalizeUnicode?: boolean;
     cache?: string | boolean | Partial<CacheOptions>;
     preset?: string | Preset;
     registry?: Registry;
@@ -197,6 +198,7 @@ type MetadataGenerateOptions = {
 | `entryPoint` | `EntryPoint` | required | Glob patterns, or `{ cwd, pattern }` objects, for the files to analyse. |
 | `ignore` | `string[]` | none | Glob patterns (minimatch) tested against the absolute path of every file in the TypeScript program. A matching file is not walked and not hashed for the cache. |
 | `allow` | `string[]` | none | Glob patterns that re-admit files matched by `ignore`. They do not restrict anything on their own. |
+| `normalizeUnicode` | `boolean` | `false` | Compare `ignore` and `allow` with file paths in Unicode NFC, so a composed `é` in a pattern matches a decomposed one in a file name. |
 | `cache` | `string \| boolean \| Partial<CacheOptions>` | enabled in `os.tmpdir()` | `false` turns the cache off. A string is the cache directory. See [Caching](#caching). |
 | `preset` | `string \| Preset` | none | Package name, `./relative` or absolute path, `module:` specifier, or an inline `Preset` object. |
 | `registry` | `Registry` | none | Extra handlers, appended after the preset's. |
@@ -342,7 +344,8 @@ A class is a controller when a controller handler sets `draft.paths`, which the 
 - **No matching handler** means `body`. That is accepted on `get`, `post`, `put`, `patch` and `delete`; on any other verb the parameter generator throws `PARAMETER_METHOD_UNSUPPORTED`.
 - `required` is `true` unless the argument is optional (`?`) or has an initializer. The initializer becomes `default`. A JSDoc comment on the argument becomes `description`, and `/** @deprecated */` marks it deprecated.
 - `@example` tags on the method whose text starts with the argument name (`@example filter {"limit": 10}`) become the parameter's `examples`; the value must be JSON.
-- Validator tags on the method (`@minLength`, `@maxLength`, `@minimum`, `@maximum`, `@minItems`, `@maxItems`, `@minDate`, `@maxDate`, `@pattern`, `@uniqueItems`, followed by the argument name and the value) become `validators`.
+- Validator tags on the method (`@minLength`, `@maxLength`, `@minimum`, `@maximum`, `@minItems`, `@maxItems`, `@minDate`, `@maxDate`, `@pattern`, `@uniqueItems`, followed by the argument name and the value) become `validators`. On a property or a type alias, write the tag on the declaration itself and leave out the name: `/** @maxLength 255 [message] */`. Put a `@pattern` that contains spaces in backticks. TypeScript does not attach a comment on the same line as the opening brace of the type to its first property, so start a new line before it. A malformed tag throws on a method and is left out on a property or alias.
+- `decorator` is the name of the decorator that set `in` (`Query`, `Body`, ...). It is unset for an argument without a decorator and for a parameter a method handler contributed.
 - One `body` parameter per method (`GENERATOR_BODY_PARAMETER_DUPLICATE`), and no `body` or `bodyProp` together with form parameters (`GENERATOR_BODY_FORM_CONFLICT`).
 
 ### Responses

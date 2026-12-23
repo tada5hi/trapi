@@ -251,7 +251,8 @@ export default defineConfig({
 
 ```text
 trapi generate [OPTIONS]                  generate one document per config entry
-trapi watch [OPTIONS] [--clear]           re-run generate on source or config changes
+trapi watch [OPTIONS] [--clear] [--backend]
+                                          re-run generate on source or config changes
 trapi info [--cwd] [--log-level]          print version and environment diagnostics
 trapi cache clean [--directory] [--max-age] [--log-level]
                                           delete cached metadata files
@@ -337,7 +338,7 @@ trapi generate --entry-point 'src/**/*.ts' --preset @trapi/preset-decorators-exp
 
 ### `trapi watch`
 
-Re-run `generate` whenever source files or the config change. Accepts the same flags as `trapi generate`, plus `--clear` to reset the console between runs.
+Re-run `generate` whenever source files or the config change. Accepts the same flags as `trapi generate`, plus `--clear` to reset the console between runs and `--backend auto|polling` (default `auto`) to choose how changes are detected. Use `polling` on network drives and container mounts, where the system does not deliver notifications.
 
 ```bash
 trapi watch --entry-point 'src/**/*.ts' --preset @trapi/preset-decorators-express
@@ -349,7 +350,7 @@ trapi watch --entry-point 'src/**/*.ts' --preset @trapi/preset-decorators-expres
 - **What is ignored.** Paths inside `node_modules`, `.git`, `dist`, `build` or `coverage`, and the files the last run wrote, so the CLI does not loop on its own output.
 - **What re-runs.** The watcher uses [chokidar](https://github.com/paulmillr/chokidar) and waits for writes to settle, so atomic writes from editors are handled. 200 ms after the last event the full `generate` run repeats: the config is re-read and metadata is extracted again. A change during a run queues exactly one more run.
 - **Failures.** An error in a run, including a [`swagger.transform`](#post-processing-the-document) that throws, is logged and watching continues, so a failing assertion is fixed on the next change. Errors before the first run (an unknown flag value, a missing `entryPoint`) still exit.
-- **Limits.** The watch roots are computed once at startup; restart after changing `entryPoint`. Ignoring matches any path segment, so sources or a config inside a `dist/` or `build/` directory never trigger a run. A transform that writes files under a watched root retriggers the watcher.
+- **Limits.** A TypeScript config and its TypeScript imports are read again for every run; a JavaScript config or import stays cached by Node.js, so restart after changing one. The watch roots are computed once at startup; restart after changing `entryPoint`. Ignoring matches any path segment, so sources or a config inside a `dist/` or `build/` directory never trigger a run. A transform that writes files under a watched root retriggers the watcher.
 - `Ctrl+C` (SIGINT or SIGTERM) closes the watcher and exits with code `0`.
 
 ### `trapi info`

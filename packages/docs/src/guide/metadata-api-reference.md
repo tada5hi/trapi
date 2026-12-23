@@ -41,7 +41,7 @@ Resolves a preset by package name (or relative path / `module:` URI) and immedia
 async function resolvePresetByName(name: string): Promise<Preset>;
 ```
 
-Loads a preset module by string identifier. Looks for a `preset` named export, then the default export, then the module itself.
+Loads a preset module by string identifier. Looks for a `preset` named export, then the default export, then the module itself. A package is looked up from `process.cwd()` first, then from where `@trapi/core` is installed.
 
 ## Types
 
@@ -56,6 +56,7 @@ type MetadataGeneratorOptions = {
     entryPoint: EntryPoint;
     ignore?: string[];
     allow?: string[];
+    normalizeUnicode?: boolean;
     cache?: string | boolean | Partial<CacheOptions>;
     preset?: string | Preset;
     registry?: Registry;
@@ -138,6 +139,7 @@ type Method = {
 ```typescript
 type Parameter = {
     parameterName: string;        // argument name in source
+    decorator?: string;           // decorator that set `in`, e.g. 'Query'; unset without one
     name: string;                 // public name (may differ, e.g. from a decorator arg)
     description: string;
     in: `${ParameterSource}`;     // 'body' | 'bodyProp' | 'context' | 'cookie' | 'header'

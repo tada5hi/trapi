@@ -489,6 +489,10 @@ async function validatePreset(input: unknown): Promise<Preset>;
 
 Validate an unknown value against the v2 `Preset` zod schema. Throws with a path to the offending field. Useful when loading user-supplied presets without going through `loadRegistry` (e.g. building tooling around presets).
 
+A `match.on` that does not fit its handler array is reported with the issue code `PresetIssueCode.HANDLER_TARGET_MISMATCH` and the accepted target in `data.allowedOn`.
+
+`createPresetContainer().describe()` returns a JSON Schema (draft 2020-12) of the preset structure for tooling. It does not replace `validatePreset`: that `apply` and the finalizers are functions and that `match.on` fits its array cannot be expressed in it.
+
 ## Marker discovery
 
 For tooling that needs to enumerate decorator names by concept:

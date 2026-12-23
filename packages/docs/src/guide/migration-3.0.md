@@ -219,6 +219,8 @@ box(): Box<User> { /* ... */ }
 
 **Labelled links in descriptions** keep the label apart: `{@link User|the user}` was `{@link Userthe user}` and is `{@link User |the user}`.
 
+**Validator tags on a property are read from the property.** `/** @maxLength 255 */` on a property of a type literal, an interface or a class, and on a type alias, now reaches the schema. In 2.x such a tag was ignored, and one on the interface applied to all of its properties; move it to the properties it is meant for. `@uniqueItems` is now written as `uniqueItems: true`; it was dropped before.
+
 Cached metadata of 2.x is not reused. The first run after the upgrade generates it again; there is nothing to delete.
 
 ### 6. New: an error code for the compiler process

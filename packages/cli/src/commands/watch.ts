@@ -15,6 +15,7 @@ import type { EntryPoint, EntryPointOptions } from '@trapi/metadata';
 import { createLogger, normalizeLogLevel } from '../logger.ts';
 import { runWithExitCode } from '../exit.ts';
 import type { ResolvedTargets } from './types';
+import { WATCH_BACKEND_VALUES, buildWatchOptions, parseWatchBackend } from './utils.ts';
 import { GENERATE_ARGS, resolveTargets, runGenerate } from './generate.ts';
 
 const DEBOUNCE_MS = 200;
@@ -34,12 +35,19 @@ export function defineCLIWatchCommand() {
                 description: 'Clear the console between runs.',
                 default: false,
             },
+            backend: {
+                type: 'string',
+                description: 'How to detect changes. Use polling on network drives and container mounts.',
+                valueHint: WATCH_BACKEND_VALUES.join('|'),
+                default: 'auto',
+            },
         },
         async run({ args }) {
             const logger = createLogger(normalizeLogLevel(args['log-level'] as string | undefined));
 
             await runWithExitCode(logger, async () => {
-                const resolved = await resolveTargets(args);
+                const backend = parseWatchBackend(args.backend);
+                const resolved = await resolveTargets(args, { freshConfig: true });
                 const watchRoots = await collectWatchRoots(resolved);
 
                 logger.info(`watching ${watchRoots.length} root(s) — press Ctrl+C to exit`);
@@ -63,7 +71,7 @@ export function defineCLIWatchCommand() {
                     }
 
                     try {
-                        const results = await runGenerate(args, logger);
+                        const results = await runGenerate(args, logger, { freshConfig: true });
 
                         knownOutputs.clear();
 
@@ -107,11 +115,16 @@ export function defineCLIWatchCommand() {
 
                         return IGNORED_DIRS.some((dir) => filePath.includes(`${path.sep}${dir}${path.sep}`));
                     },
-                    ignoreInitial: true,
-                    awaitWriteFinish: { stabilityThreshold: 100, pollInterval: 50 },
+                    ...buildWatchOptions(backend),
                 });
 
-                watcher.on('all', schedule);
+                watcher.on('all', (_event, filePath) => {
+                    // Polling asks `ignored` only once per path, before the
+                    // first run has told which files are outputs.
+                    if (!knownOutputs.has(filePath)) {
+                        schedule();
+                    }
+                });
                 watcher.on('error', (err) => {
                     logger.warn(`watcher error: ${(err instanceof Error) ? err.message : String(err)}`);
                 });

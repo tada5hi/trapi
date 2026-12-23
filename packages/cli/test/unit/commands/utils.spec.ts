@@ -9,15 +9,37 @@ import path from 'node:path';
 import process from 'node:process';
 import { describe, expect, it } from 'vitest';
 import {
+    buildWatchOptions,
     detectFormatFromPath,
     normalizeVersion,
     parseSecurityDefinitions,
     parseStrict,
+    parseWatchBackend,
     resolveOutput,
     splitCsv,
     splitOutputPath,
 } from '../../../src/commands/utils.ts';
 import { CLIUserError } from '../../../src/logger.ts';
+
+describe('watch backend', () => {
+    it('accepts the supported values', () => {
+        expect(parseWatchBackend('auto')).toBe('auto');
+        expect(parseWatchBackend('polling')).toBe('polling');
+    });
+
+    it('throws CLIUserError for an unknown value', () => {
+        expect(() => parseWatchBackend('native')).toThrowError(CLIUserError);
+        expect(() => parseWatchBackend('native')).toThrowError(/Unknown watch backend "native"/);
+    });
+
+    it.each(['auto', 'polling'] as const)('forwards %s and keeps atomic writes coalesced', (backend) => {
+        expect(buildWatchOptions(backend)).toMatchObject({
+            backend, 
+            atomic: true, 
+            ignoreInitial: true, 
+        });
+    });
+});
 
 describe('normalizeVersion', () => {
     it('accepts canonical values verbatim', () => {

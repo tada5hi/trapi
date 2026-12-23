@@ -9,7 +9,12 @@ import type { LoadConfigOptions } from './types';
 
 import path from 'node:path';
 import fs from 'node:fs/promises';
-import { buildFilePath, locate, read } from 'locter';
+import { 
+    FormatRegistry, 
+    buildFilePath, 
+    locate, 
+    read, 
+} from 'locter';
 import { isObject } from 'smob';
 import { CLIUserError } from '../logger.ts';
 import type { LoadedConfig, TrapiConfigEntry } from './types.ts';
@@ -30,7 +35,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
 
         await assertReadable(resolved);
 
-        return readConfigFile(resolved);
+        return readConfigFile(resolved, options.fresh);
     }
 
     const found = await locate(CONFIG_FILE_PATTERN, {
@@ -39,7 +44,7 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
     });
 
     if (found) {
-        return readConfigFile(buildFilePath(found));
+        return readConfigFile(buildFilePath(found), options.fresh);
     }
 
     const fromPackageJson = await readPackageJsonField(options.cwd);
@@ -51,11 +56,15 @@ export async function loadConfig(options: LoadConfigOptions): Promise<LoadedConf
     return { entries: [] };
 }
 
-async function readConfigFile(filePath: string): Promise<LoadedConfig> {
+async function readConfigFile(filePath: string, fresh = false): Promise<LoadedConfig> {
     let mod: unknown;
 
     try {
-        mod = await read(filePath);
+        // Node keeps a module it has imported. Only the transpiling loader can
+        // read a TypeScript config, and what it imports, again.
+        mod = fresh ?
+            await new FormatRegistry({ module: { strategy: 'transpile', cache: false } }).read(filePath) :
+            await read(filePath);
     } catch (err) {
         throw new CLIUserError(
             `Failed to load config "${filePath}": ${(err instanceof Error) ? err.message : String(err)}`,

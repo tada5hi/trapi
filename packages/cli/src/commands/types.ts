@@ -18,6 +18,11 @@ export type Metadata = Awaited<ReturnType<typeof generateMetadata>>;
 
 export type GenerateArgs = Record<string, unknown>;
 
+export type GenerateOptions = {
+    /** Read the config file again instead of from the module cache. */
+    freshConfig?: boolean;
+};
+
 export type GenerateResult = {
     target: ResolvedTarget;
     output: { path: string };

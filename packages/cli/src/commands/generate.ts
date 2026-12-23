@@ -1,5 +1,6 @@
 import type {
     GenerateArgs,
+    GenerateOptions,
     GenerateResult,
     Metadata,
     ResolvedTargets,
@@ -148,7 +149,7 @@ export function defineCLIGenerateCommand() {
     });
 }
 
-export async function resolveTargets(args: GenerateArgs): Promise<ResolvedTargets> {
+export async function resolveTargets(args: GenerateArgs, options: GenerateOptions = {}): Promise<ResolvedTargets> {
     const flags = parseFlags(args);
     const cwd = flags.cwd ?? process.cwd();
 
@@ -156,6 +157,7 @@ export async function resolveTargets(args: GenerateArgs): Promise<ResolvedTarget
         cwd,
         configPath: typeof args.config === 'string' ? args.config : undefined,
         disabled: args['no-config'] === true,
+        fresh: options.freshConfig,
     });
 
     const entries: TrapiConfigEntry[] = loaded.entries.length > 0 ? loaded.entries : [{}];
@@ -172,8 +174,9 @@ export async function resolveTargets(args: GenerateArgs): Promise<ResolvedTarget
 export async function runGenerate(
     args: GenerateArgs,
     logger = createLogger(),
+    options: GenerateOptions = {},
 ): Promise<GenerateResult[]> {
-    const resolved = await resolveTargets(args);
+    const resolved = await resolveTargets(args, options);
 
     if (resolved.configPath) {
         logger.debug(`loaded config from ${resolved.configPath}`);
@@ -279,6 +282,7 @@ function signatureFor(opts: MetadataGenerateOptions, index: number): string {
         tsconfig: opts.tsconfig ?? null,
         ignore: opts.ignore ?? null,
         allow: opts.allow ?? null,
+        normalizeUnicode: opts.normalizeUnicode ?? null,
         cache: opts.cache ?? null,
         strict: opts.strict ?? null,
     });

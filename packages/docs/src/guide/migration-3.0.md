@@ -181,6 +181,8 @@ The package now exports `generateMetadata`, the types of its options, the error 
 
 If you need one of the internals, [open an issue](https://github.com/tada5hi/trapi/issues) and describe the use case.
 
+If you implement `IResolverCache` of `@trapi/core`, add its two new methods, `getMarkedType()` and `setMarkedType()`.
+
 ### 5. The generated document can differ
 
 Generate the document once with 2.x and once with 3.0, and compare the two before you publish. Expect these differences:
@@ -206,6 +208,10 @@ box(): Box<User> { /* ... */ }
 | `Page<User>` as an inferred return type | `Pageany` | `PageUser` |
 | `Page<Post>` inside a `Post` that refers to it | `Page<Post>`, without properties | `PagePost` |
 | `V1.Item` of a namespace as an inferred return type | `Item` | `V1.Item` |
+
+**Derived models keep their inherited properties.** With `Animal { friend?: Dog }` and `Dog extends Animal`, the schema `Dog` had only its own properties if `Animal` was reached first. It now has all of them, whichever comes first.
+
+**Controllers, and with them the paths, have a fixed order.** The files of each entry point are sorted by path, and the entry points keep the order you list them in. In 2.x the order was the one the file search returned, which could change from run to run.
 
 **Descriptions and defaults are kept** on types that are written out in place. `Partial<User>` and `Omit<User, 'id'>` now carry the comments and default values of the properties of `User`, inherited ones included.
 

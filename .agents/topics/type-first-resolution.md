@@ -10,6 +10,10 @@ Where only the checker knows the type (a checker-delegated utility type, a condi
 
 The checker sorts the members of a union (`'a' | 'b'` for `'b' | 'a'`). A union that is written in the declaration it is read from keeps the order it is written in, also where only the checker has its type (a property of `Partial<User>`), and a reference with such a union as type argument is named the way it is written (`resolver/written-union.ts`): a direct reference is named by its text, and one type must not get two names. Only a computed union (`keyof T`, `Exclude<…>`, an inferred type) has the order of the checker. The properties of an object without a name also come in the order of the checker. `written-order.spec.ts` asserts both.
 
+## Base types in progress
+
+A reference to a type in progress is a circular marker, which has no properties until all types are resolved. A type that extends one needs them at once, since it is cached with a copy of them: `getBaseType` builds the type the marker stands for (kept by marker in the `ResolverCache` of the run) once more, only to read its properties, and never caches or registers it. This also holds for a marker behind an alias. `ExpansionGuard.baseTypes` ends a source whose types extend themselves. A type that is only reached as a base type is not registered, unless a circular reference registered its marker: then the finished type takes its place.
+
 ## Growing generics
 
 A generic that refers to itself with a type argument built from its own parameter (`next?: Page<T[]>`, `child?: Partial<Node<T[]>>`) has no last instantiation: every level has another reference name, so neither the cache nor the in-progress marker sees it twice. It is ended by what is being built, not by reading the declarations:

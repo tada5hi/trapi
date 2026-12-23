@@ -426,11 +426,15 @@ export class TypeNodeResolver extends ResolverBase {
         }
     }
 
-    private static createExpansionGuard(instantiations: ExpansionGuard['instantiations'] = new Map()): ExpansionGuard {
+    private static createExpansionGuard(
+        instantiations: ExpansionGuard['instantiations'] = new Map(),
+        baseTypes: ExpansionGuard['baseTypes'] = new Set(),
+    ): ExpansionGuard {
         return {
             types: new Set(),
             entries: new Set(),
             instantiations,
+            baseTypes,
         };
     }
 
@@ -1158,77 +1162,72 @@ export class TypeNodeResolver extends ResolverBase {
                 }
 
                 if (this.current.resolverCache.isInProgress(name)) {
-                    return this.createCircularDependencyResolver(TypeNodeResolver.getRefTypeName(name));
+                    const marker = this.createCircularDependencyResolver(TypeNodeResolver.getRefTypeName(name));
+                    const { context } = this;
+                    const { instantiations } = this.expanding;
+
+                    this.current.resolverCache.setMarkedType(marker, {
+                        name,
+                        build: (baseTypes) => {
+                            const outer = { context: this.context, expanding: this.expanding };
+
+                            this.context = context;
+                            this.expanding = TypeNodeResolver.createExpansionGuard(instantiations, baseTypes);
+
+                            try {
+                                return this.buildDeclaredType(
+                                    name,
+                                    symbol,
+                                    getDeclarations,
+                                    referencer,
+                                    getInstance,
+                                    inherited,
+                                    baseTypes,
+                                );
+                            } finally {
+                                this.context = outer.context;
+                                this.expanding = outer.expanding;
+                            }
+                        },
+                    });
+
+                    return marker;
                 }
 
                 this.current.resolverCache.markInProgress(name);
             }
 
-            // Every instantiation of a generic that grows with each reference
-            // to itself has another name, so the in-progress marker never
-            // sees it twice: it is found by what it has grown from.
-            const instantiations = symbol && this.getInstantiations(symbol).inProgress;
-
-            instantiations?.push({ name, site: this.parentNode });
-
-            // A named type is built once and cached, so it must come out the
-            // same wherever it is first reached: the anonymous types being
-            // expanded around this reference are not its concern. A cycle
-            // through the named type itself ends at the in-progress marker.
-            const outerExpanding = this.expanding;
-
-            this.expanding = TypeNodeResolver.createExpansionGuard(outerExpanding.instantiations);
-
             try {
-                const instance = getInstance();
-                const refName = TypeNodeResolver.getRefTypeName(name);
-                const declarations = getDeclarations();
-                const referenceTypes: ReferenceType[] = [];
-
-                for (const declaration of declarations) {
-                    if (isTypeAliasDeclaration(declaration)) {
-                        referenceTypes.push(
-                            this.getTypeAliasReference(
-                                declaration,
-                                name,
-                                referencer,
-                                instance,
-                                inherited,
-                            ),
-                        );
-                    } else if (isEnumDeclaration(declaration)) {
-                        referenceTypes.push(this.referenceResolver.transformEnum(declaration, refName));
-                    } else if (isEnumMember(declaration)) {
-                        referenceTypes.push(this.referenceResolver.transformEnumMember(declaration, refName));
-                    } else {
-                        // todo: dont cast handle property-signature
-                        referenceTypes.push(
-                            this.getModelReference(
-                                declaration as InterfaceDeclaration,
-                                name,
-                                instance,
-                            ),
-                        );
-                    }
-                }
-
-                const referenceType = this.referenceResolver.merge(referenceTypes);
+                const referenceType = this.buildDeclaredType(
+                    name,
+                    symbol,
+                    getDeclarations,
+                    referencer,
+                    getInstance,
+                    inherited,
+                    isPartial ? this.expanding.baseTypes : undefined,
+                );
 
                 if (isPartial) {
                     this.partialReferenceType = referenceType;
                 } else {
                     this.current.resolverCache.setCachedType(name, referenceType);
+
+                    // A base type is not registered by the type that extends
+                    // it, but a circular reference to it is: the marker must
+                    // not stay in its place.
+                    const registered = this.current.getReferenceType(referenceType.refName);
+
+                    if (registered && this.current.resolverCache.getMarkedType(registered)) {
+                        this.current.addReferenceType(referenceType);
+                    }
                 }
 
                 return referenceType;
             } finally {
-                this.expanding = outerExpanding;
-
                 if (!isPartial) {
                     this.current.resolverCache.clearInProgress(name);
                 }
-
-                instantiations?.pop();
             }
         } catch (err) {
             throw ResolverUnsupportedError.wrap(
@@ -1236,6 +1235,77 @@ export class TypeNodeResolver extends ResolverBase {
                 node,
                 err,
             );
+        }
+    }
+
+    /**
+     * Build a named type from its declarations, whether or not it is cached
+     * or in progress.
+     *
+     * @param baseTypes The types this one is built as a base type of, see `ExpansionGuard.baseTypes`.
+     */
+    private buildDeclaredType(
+        name: string,
+        symbol: TsSymbol | undefined,
+        getDeclarations: () => UsableDeclaration[],
+        referencer: HeritageClauseElement | TsType,
+        getInstance: () => TsType | undefined,
+        inherited: boolean,
+        baseTypes?: ReadonlySet<string>,
+    ): ReferenceType {
+        // Every instantiation of a generic that grows with each reference
+        // to itself has another name, so the in-progress marker never
+        // sees it twice: it is found by what it has grown from.
+        const instantiations = symbol && this.getInstantiations(symbol).inProgress;
+
+        instantiations?.push({ name, site: this.parentNode });
+
+        // A named type is built once and cached, so it must come out the
+        // same wherever it is first reached: the anonymous types being
+        // expanded around this reference are not its concern. A cycle
+        // through the named type itself ends at the in-progress marker.
+        const outerExpanding = this.expanding;
+
+        this.expanding = TypeNodeResolver.createExpansionGuard(outerExpanding.instantiations, baseTypes);
+
+        try {
+            const instance = getInstance();
+            const refName = TypeNodeResolver.getRefTypeName(name);
+            const declarations = getDeclarations();
+            const referenceTypes: ReferenceType[] = [];
+
+            for (const declaration of declarations) {
+                if (isTypeAliasDeclaration(declaration)) {
+                    referenceTypes.push(
+                        this.getTypeAliasReference(
+                            declaration,
+                            name,
+                            referencer,
+                            instance,
+                            inherited,
+                        ),
+                    );
+                } else if (isEnumDeclaration(declaration)) {
+                    referenceTypes.push(this.referenceResolver.transformEnum(declaration, refName));
+                } else if (isEnumMember(declaration)) {
+                    referenceTypes.push(this.referenceResolver.transformEnumMember(declaration, refName));
+                } else {
+                    // todo: dont cast handle property-signature
+                    referenceTypes.push(
+                        this.getModelReference(
+                            declaration as InterfaceDeclaration,
+                            name,
+                            instance,
+                        ),
+                    );
+                }
+            }
+
+            return this.referenceResolver.merge(referenceTypes);
+        } finally {
+            this.expanding = outerExpanding;
+
+            instantiations?.pop();
         }
     }
 
@@ -1996,7 +2066,7 @@ export class TypeNodeResolver extends ResolverBase {
         modelTypeDeclaration: Exclude<UsableDeclaration, PropertySignatureDeclaration | TypeAliasDeclaration | EnumMember>,
         instance?: TsType,
     ): ResolverProperty[] {
-        let properties: ResolverProperty[] = [];
+        const properties: ResolverProperty[] = [];
 
         const { heritageClauses } = modelTypeDeclaration;
 
@@ -2027,9 +2097,11 @@ export class TypeNodeResolver extends ResolverBase {
                     // (`Partial<Box<T>>`), or one a model can not be
                     // derived from (an array, any): without its base type
                     // the model would be another type.
-                    if (referenceType.typeName === TypeName.NESTED_OBJECT_LITERAL) {
-                        properties.push(...referenceType.properties);
-                    } else if (!isRefAliasType(referenceType) && !isRefObjectType(referenceType)) {
+                    if (
+                        referenceType.typeName !== TypeName.NESTED_OBJECT_LITERAL &&
+                        !isRefAliasType(referenceType) &&
+                        !isRefObjectType(referenceType)
+                    ) {
                         throw new ResolverUnsupportedError(`The base type '${t.getText()}' can not be resolved.`, t);
                     }
                 } else {
@@ -2041,23 +2113,13 @@ export class TypeNodeResolver extends ResolverBase {
                         this.getReferenceType(t, () => instance, true);
                 }
 
-                if (isRefAliasType(referenceType)) {
-                    let type: Type = referenceType;
+                const baseType = this.getBaseType(referenceType);
 
-                    while (isRefAliasType(type)) {
-                        type = type.type;
-                    }
-
-                    if (
-                        type.typeName === TypeName.REF_OBJECT ||
-                        type.typeName === TypeName.NESTED_OBJECT_LITERAL
-                    ) {
-                        properties = [...properties, ...type.properties];
-                    }
-                }
-
-                if (isRefObjectType(referenceType)) {
-                    properties.push(...referenceType.properties);
+                if (
+                    baseType.typeName === TypeName.REF_OBJECT ||
+                    baseType.typeName === TypeName.NESTED_OBJECT_LITERAL
+                ) {
+                    properties.push(...baseType.properties);
                 }
 
                 // reset subContext
@@ -2066,6 +2128,36 @@ export class TypeNodeResolver extends ResolverBase {
         });
 
         return properties;
+    }
+
+    /**
+     * What a reference to a base type stands for: the target of an alias, and
+     * the type of a circular marker. A type that is still in progress is
+     * built once more, only to be read for its properties: it is neither
+     * cached nor registered.
+     */
+    private getBaseType(type: Type): Type {
+        const names = new Set(this.expanding.baseTypes);
+
+        for (;;) {
+            if (isRefAliasType(type)) {
+                type = type.type;
+
+                continue;
+            }
+
+            const marked = this.current.resolverCache.getMarkedType(type);
+
+            // A type can not extend itself: such a source has no end.
+            if (!marked || names.has(marked.name)) {
+                return type;
+            }
+
+            names.add(marked.name);
+
+            type = this.current.resolverCache.getCachedType(marked.name) ??
+                marked.build(new Set(names));
+        }
     }
 
     private getNodeDescription(node: UsableDeclaration | PropertyDeclaration | ParameterDeclaration | EnumDeclaration) {

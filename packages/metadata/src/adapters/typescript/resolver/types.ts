@@ -148,6 +148,11 @@ export type ExpansionGuard = {
      * here under the instantiations it has grown from.
      */
     readonly instantiations: Map<TsSymbol, Instantiations>,
+    /**
+     * The reference names of the types in progress that are built once more
+     * as base types of each other, down to the type being built now.
+     */
+    readonly baseTypes: ReadonlySet<string>,
 };
 
 export type Instantiation = {

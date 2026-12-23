@@ -40,7 +40,7 @@ Both `@trapi/metadata` and `@trapi/swagger` are organised into three layers with
 
 The metadata generator modules in `@trapi/metadata`:
 
-- **`app/generate.ts`** — `generateMetadata()` public entry point; scans source files, starts the compiler process, resolves the compiler options, runs the generator and ends the process.
+- **`app/generate.ts`** — `generateMetadata()` public entry point; scans source files (sorted by path within each entry point, so the order of the controllers is fixed), starts the compiler process, resolves the compiler options, runs the generator and ends the process.
 - **`app/generator/metadata/`** — `MetadataGenerator` orchestrator; loads the v2 preset into a `Registry` and walks controllers.
 - **`app/generator/controller/`** — Extracts controller-level metadata (routes, tags, security, inherited methods from base classes).
 - **`app/generator/method/`** — Extracts method-level metadata (HTTP verb, path, responses, extensions).

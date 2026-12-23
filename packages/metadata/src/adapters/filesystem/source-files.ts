@@ -24,10 +24,13 @@ export async function scanSourceFiles(input: EntryPoint) : Promise<string[]> {
     }
 
     const groupMatches = await Promise.all(promises);
-    const matches = groupMatches.flat();
 
-    for (const match of matches) {
-        result.add(buildFilePath(match));
+    for (const matches of groupMatches) {
+        // The file search has no fixed order. The default order of `sort` is
+        // by code unit, so it does not depend on the locale of the machine.
+        for (const filePath of matches.map((match) => buildFilePath(match)).sort()) {
+            result.add(filePath);
+        }
     }
 
     return Array.from(result);

@@ -72,7 +72,9 @@ export function splitOutputPath(
     })();
 
     const ext = path.extname(absolutePath);
-    const baseName = path.basename(absolutePath, ext);
+    // `saveSwagger` drops a format suffix of the name as well, so
+    // `openapi.json.yaml` is written to `openapi.yaml`.
+    const baseName = path.basename(absolutePath, ext).replace(/\.(json|ya?ml)$/i, '');
 
     return {
         cwd: path.dirname(absolutePath),

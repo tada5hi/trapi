@@ -201,17 +201,21 @@ describe('runTargets', () => {
             .toEqual(['a/**/*.ts', 'b/**/*.ts']);
     });
 
-    it('reports the path of an output before it is written', async () => {
+    it.each([
+        ['a.yml', 'a.yaml'],
+        ['a.json.yaml', 'a.yaml'],
+        ['a.v1.json', 'a.v1.json'],
+    ])('reports the path of the output %s before it is written', async (output, expected) => {
         const written: [string, boolean][] = [];
 
-        await runTargets([{ ...makeTarget('a/**/*.ts', 'a'), output: { path: path.join(dir, 'a.yml') } }], logger, {
+        await runTargets([{ ...makeTarget('a/**/*.ts', 'a'), output: { path: path.join(dir, output) } }], logger, {
             onWrite: (filePath) => {
                 written.push([filePath, existsSync(filePath)]);
             },
         });
 
-        expect(written).toEqual([[path.join(dir, 'a.yaml'), false]]);
-        expect(existsSync(path.join(dir, 'a.yaml'))).toBe(true);
+        expect(written).toEqual([[path.join(dir, expected), false]]);
+        expect(existsSync(path.join(dir, expected))).toBe(true);
     });
 
     it('leaves earlier targets written when a later transform throws', async () => {

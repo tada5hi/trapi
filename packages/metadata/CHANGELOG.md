@@ -151,6 +151,40 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 
 
+## [3.0.0](https://github.com/tada5hi/trapi/compare/metadata-v2.3.1...metadata-v3.0.0) (2026-12-23)
+
+
+### ⚠ BREAKING CHANGES
+
+* **metadata:** `IResolverCache` has two new methods, `getMarkedType()` and `setMarkedType()`.
+* **metadata:** `@trapi/metadata` requires `typescript` >=7.1.2. A tsconfig that is named but missing, or that is invalid, throws a `ConfigError` instead of falling back to default options; options removed in typescript 7 (`baseUrl`, `target: ES5`, `moduleResolution: node`) are invalid. Inline `tsconfig.compilerOptions` use the tsconfig.json notation.
+* **metadata:** `@trapi/metadata` only exports `generateMetadata`, its option types, the error classes with their codes and guards, and the cache file constants. The resolver, the generator classes, the decorator orchestrator, the JSDoc and initializer helpers, the tsconfig loaders, the cache internals and the context interfaces are internal. Types that ended in `any` are resolved, so documents and schema names can change.
+
+### Features
+
+* **cli:** add a polling backend to trapi watch ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **core:** look up presets from the working directory first ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **core:** report an incompatible handler target with an issue code ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **metadata:** add normalizeUnicode for ignore and allow ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **metadata:** read validator tags from properties and name parameter decorators ([#1000](https://github.com/tada5hi/trapi/issues/1000)) ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **metadata:** resolve checker types directly and reduce the public api ([#991](https://github.com/tada5hi/trapi/issues/991)) ([4854976](https://github.com/tada5hi/trapi/commit/485497637a8f279cb42f31e2d54a3f1b2c81ef0c))
+* **metadata:** use the typescript 7.1 compiler api ([#992](https://github.com/tada5hi/trapi/issues/992)) ([399c98e](https://github.com/tada5hi/trapi/commit/399c98ee9817347ac0914180c1ed983254c9c8f4))
+
+
+### Bug Fixes
+
+* **cli:** reload typescript configs and ignore own outputs in trapi watch ([6e06a45](https://github.com/tada5hi/trapi/commit/6e06a45a270807e6f92fb039e7355d17bec17f5c))
+* **deps:** bump the minorandpatch group across 1 directory with 2 updates ([#986](https://github.com/tada5hi/trapi/issues/986)) ([3c54898](https://github.com/tada5hi/trapi/commit/3c54898c193a09ffdfba1052282c8f960545e001))
+* **deps:** bump the minorandpatch group with 2 updates ([#989](https://github.com/tada5hi/trapi/issues/989)) ([a5f9d70](https://github.com/tada5hi/trapi/commit/a5f9d705807dc05f4b3c60f5097be6e37a17866c))
+* **metadata:** keep inherited properties and order controllers by path ([#997](https://github.com/tada5hi/trapi/issues/997)) ([67cd7da](https://github.com/tada5hi/trapi/commit/67cd7dad442596c856fc3c4e9b8bc41efc90e8a8))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @trapi/core bumped from 2.3.1 to 3.0.0
+
 ## [2.3.1](https://github.com/tada5hi/trapi/compare/metadata-v2.3.0...metadata-v2.3.1) (2026-12-11)
 
 

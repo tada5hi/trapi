@@ -55,6 +55,17 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
   * peerDependencies
     * @trapi/metadata bumped from 1.2.0 to 1.2.1
 
+## [3.0.1](https://github.com/tada5hi/trapi/compare/preset-typescript-rest-v3.0.0...preset-typescript-rest-v3.0.1) (2026-12-24)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * devDependencies
+    * @trapi/core bumped from 3.0.0 to 3.0.1
+  * peerDependencies
+    * @trapi/core bumped from 3.0.0 to 3.0.1
+
 ## [3.0.0](https://github.com/tada5hi/trapi/compare/preset-typescript-rest-v2.1.1...preset-typescript-rest-v3.0.0) (2026-12-23)
 
 

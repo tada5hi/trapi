@@ -151,6 +151,21 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 
 
+## [3.0.1](https://github.com/tada5hi/trapi/compare/metadata-v3.0.0...metadata-v3.0.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group across 1 directory with 3 updates ([#1001](https://github.com/tada5hi/trapi/issues/1001)) ([65028fd](https://github.com/tada5hi/trapi/commit/65028fde5941f333a0d8955a9c2adf974832148f))
+* **deps:** bump the minorandpatch group with 3 updates ([#1003](https://github.com/tada5hi/trapi/issues/1003)) ([b16cdfd](https://github.com/tada5hi/trapi/commit/b16cdfdf1c1693924fc78fe5990130e5228d9d54))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @trapi/core bumped from 3.0.0 to 3.0.1
+
 ## [3.0.0](https://github.com/tada5hi/trapi/compare/metadata-v2.3.1...metadata-v3.0.0) (2026-12-23)
 
 

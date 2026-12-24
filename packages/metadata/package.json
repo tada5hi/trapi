@@ -1,6 +1,6 @@
 {
     "name": "@trapi/metadata",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "description": "Generate REST-API metadata scheme from TypeScript Decorators.",
     "type": "module",
     "main": "dist/index.mjs",
@@ -55,7 +55,7 @@
     },
     "dependencies": {
         "@ebec/core": "^1.3.2",
-        "@trapi/core": "3.0.0",
+        "@trapi/core": "3.0.1",
         "flatted": "^3.6.1",
         "locter": "^4.4.0",
         "minimatch": "^11.0.21",

@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.0.1](https://github.com/tada5hi/trapi/compare/core-v3.0.0...core-v3.0.1) (2026-12-24)
+
+
+### Miscellaneous Chores
+
+* **core:** Synchronize main versions
+
 ## [3.0.0](https://github.com/tada5hi/trapi/compare/core-v2.3.1...core-v3.0.0) (2026-12-23)
 
 

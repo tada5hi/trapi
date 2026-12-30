@@ -56,7 +56,7 @@
         "@trapi/swagger": "^3.0.0",
         "chokidar": "^6.0.1",
         "citty": "^0.2.2",
-        "locter": "^4.4.0",
+        "locter": "^4.4.1",
         "smob": "^1.6.2"
     },
     "engines": {

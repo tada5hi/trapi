@@ -178,6 +178,20 @@ See [Conventional Commits](https://conventionalcommits.org) for commit guideline
 
 
 
+## [3.0.1](https://github.com/tada5hi/trapi/compare/swagger-v3.0.0...swagger-v3.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#1007](https://github.com/tada5hi/trapi/issues/1007)) ([ff110f8](https://github.com/tada5hi/trapi/commit/ff110f85a9d536db3aef65953401879fce1f9d2b))
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @trapi/core bumped from 3.0.0 to 3.0.1
+
 ## [3.0.0](https://github.com/tada5hi/trapi/compare/swagger-v2.3.1...swagger-v3.0.0) (2026-12-23)
 
 

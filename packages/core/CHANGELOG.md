@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.0.1](https://github.com/tada5hi/trapi/compare/core-v3.0.0...core-v3.0.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **deps:** bump the minorandpatch group with 2 updates ([#1007](https://github.com/tada5hi/trapi/issues/1007)) ([ff110f8](https://github.com/tada5hi/trapi/commit/ff110f85a9d536db3aef65953401879fce1f9d2b))
+* **deps:** bump the minorandpatch group with 3 updates ([#1008](https://github.com/tada5hi/trapi/issues/1008)) ([9d1bb61](https://github.com/tada5hi/trapi/commit/9d1bb618b33cbad3c12ab1e719b393c1a4bb1eea))
+
 ## [3.0.0](https://github.com/tada5hi/trapi/compare/core-v2.3.1...core-v3.0.0) (2026-12-23)
 
 

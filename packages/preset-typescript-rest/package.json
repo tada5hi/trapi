@@ -1,6 +1,6 @@
 {
     "name": "@trapi/preset-typescript-rest",
-    "version": "3.0.0",
+    "version": "3.0.1",
     "description": "Preset for typescript-rest library.",
     "type": "module",
     "main": "dist/index.mjs",
@@ -37,10 +37,10 @@
     },
     "homepage": "https://github.com/Tada5hi/trapi#readme",
     "devDependencies": {
-        "@trapi/core": "3.0.0"
+        "@trapi/core": "3.0.1"
     },
     "peerDependencies": {
-        "@trapi/core": "3.0.0"
+        "@trapi/core": "3.0.1"
     },
     "scripts": {
         "build": "npm run build:js && npm run build:types",
